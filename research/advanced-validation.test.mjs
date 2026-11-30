@@ -274,3 +274,30 @@ test("prequential ensemble rejects mismatched model registries and future-short 
   assert.throws(()=>prequentialBlendAtForecast({a:p,b:p},{a:[.2],c:[.3]},1));
   assert.throws(()=>prequentialBlendAtForecast({a:p,b:p},{a:[],b:[]},1));
 });
+
+test("independent full-state audit covers every ordered interaction family from pairs through five-way joint",()=>{
+  const source=new Float64Array(STATES);
+  for(let s=0;s<STATES;s++)source[s]=1+((s*7919)%100003)/100003;
+  const q=normalizeProbability(source);
+  const constraints=[];
+  for(let order=2;order<=5;order++){
+    const choose=(prefix,next)=>{
+      if(prefix.length===order){
+        constraints.push({positions:prefix,target:referenceJointMarginal(Array.from(q),prefix)});
+        return;
+      }
+      for(let pos=next;pos<=5-(order-prefix.length);pos++)choose([...prefix,pos],pos+1);
+    };
+    choose([],0);
+  }
+  assert.equal(constraints.length,26);
+  const production=fitHigherOrderIPF(constraints,{iterations:1}).probability;
+  const independent=referenceFitIPF(constraints,{iterations:1});
+  let maxAbsoluteError=0;
+  for(let state=0;state<STATES;state++)maxAbsoluteError=Math.max(maxAbsoluteError,Math.abs(production[state]-independent[state]));
+  assert.ok(maxAbsoluteError<5e-14,"full-state independent reproduction mismatch: "+maxAbsoluteError);
+  for(const {positions,target} of constraints){
+    const got=referenceJointMarginal(Array.from(production),positions);
+    for(let cell=0;cell<target.length;cell++)assert.ok(Math.abs(got[cell]-target[cell])<5e-12,"marginal mismatch at "+positions.join("")+" cell "+cell);
+  }
+});
