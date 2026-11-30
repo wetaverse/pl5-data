@@ -38,7 +38,7 @@ jobs:
         run: node --test research/evaluate-ipf.test.mjs
 
   evaluate:
-    if: github.event_name == 'workflow_dispatch' && inputs.run_full_evaluation == true
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.run_full_evaluation == true)
     needs: validate
     runs-on: ubuntu-latest
     timeout-minutes: 360
