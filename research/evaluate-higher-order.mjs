@@ -7,7 +7,7 @@
 import fs from "node:fs";
 
 const STATES=100000, ALPHA=3000, BOOTSTRAPS=2000, SEED=20261130, BLOCK=20;
-const FIRST_ORDER_SWEEPS=35, HIGHER_ORDER_MAX_SWEEPS=35, CONVERGENCE_TOL=1e-10;
+const MODEL_MAX_SWEEPS=5, CONVERGENCE_TOL=1e-10;
 const WINDOW=200, MIN_HISTORY=100, TEMPERATURE=.25, PRIOR_STRENGTH=100, WEIGHT_FLOOR=.02;
 
 function assert(ok,msg){if(!ok)throw new Error(msg);}
@@ -76,7 +76,7 @@ function fitOrder(rows,end,order){
   const specs=FAMILIES[order],targets=buildTargets(rows,end,order);
   if(order===5)return {p:targets[0],maxMarginalError:0,iterations:0};
   const p=new Float64Array(STATES);p.fill(1/STATES);
-  const maxSweeps=order===2?FIRST_ORDER_SWEEPS:HIGHER_ORDER_MAX_SWEEPS;
+  const maxSweeps=MODEL_MAX_SWEEPS;
   let maxError=Infinity,iterations=0;
   for(let it=0;it<maxSweeps;it++){
     iterations=it+1;
@@ -94,7 +94,7 @@ function fitOrder(rows,end,order){
       for(let s=0;s<STATES;s++)got[cells[s]]+=p[s];
       for(let c=0;c<size;c++)maxError=Math.max(maxError,Math.abs(got[c]-target[c]));
     }
-    if(order>2&&maxError<=CONVERGENCE_TOL)break;
+    if(maxError<=CONVERGENCE_TOL)break;
   }
   return {p,maxMarginalError:maxError,iterations};
 }
@@ -222,9 +222,9 @@ const report={
  protocol:"pl5-unified-order2-5-prequential-v1",
  data:{rows:rows.length,firstPeriod:rows[0].period,lastPeriod:rows.at(-1).period},
  models:{
-  order2:{constraints:10,iterations:FIRST_ORDER_SWEEPS,alpha:ALPHA},
-  order3:{constraints:10,iterations:"up to 35; stop at max marginal error <= 1e-10",alpha:ALPHA},
-  order4:{constraints:5,iterations:"up to 35; stop at max marginal error <= 1e-10",alpha:ALPHA},
+  order2:{constraints:10,iterations:"up to 5; stop at max marginal error <= 1e-10",alpha:ALPHA},
+  order3:{constraints:10,iterations:"up to 5; stop at max marginal error <= 1e-10",alpha:ALPHA},
+  order4:{constraints:5,iterations:"up to 5; stop at max marginal error <= 1e-10",alpha:ALPHA},
   order5:{constraints:1,iterations:0,alpha:ALPHA,note:"direct smoothed five-way joint target; equivalent to one full-order constraint"}
  },
  ensemble:{method:"rolling prequential exponential loss weights",window:WINDOW,minHistory:MIN_HISTORY,temperature:TEMPERATURE,priorStrength:PRIOR_STRENGTH,weightFloor:WEIGHT_FLOOR,cutoff:"strictly before current forecast; current outcome appended only after scoring"},
