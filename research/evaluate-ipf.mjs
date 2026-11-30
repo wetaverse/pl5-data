@@ -150,10 +150,16 @@ const rows=parseCSV(fs.readFileSync(file,"utf8"));
 assert(rows.length>=BLOCKS.reduce((a,b)=>a+b,0)+100,"not enough history for 2x1000 test plus warmup");
 const first=rows.length-2000,mid=first+1000,last=rows.length;
 const a=score(rows,first,mid),b=score(rows,mid,last);
-const allTests=[...a.holmCorrectedPrimaryTests,...b.holmCorrectedPrimaryTests];
+const allTests=holm([
+  ...a.holmCorrectedPrimaryTests.map(x=>({...x,name:"block1_"+x.name})),
+  ...b.holmCorrectedPrimaryTests.map(x=>({...x,name:"block2_"+x.name}))
+]);
+a.holmCorrectedPrimaryTests=allTests.filter(x=>x.name.startsWith("block1_"));
+b.holmCorrectedPrimaryTests=allTests.filter(x=>x.name.startsWith("block2_"));
 const gates={
   bothBlocksAllSixHolmPBelow005:allTests.every(x=>x.holm_p<0.05),
   bothBlocksAllSixImprovementCILowerAboveZero:allTests.every(x=>x.ci95[0]>0),
+  completeHistoricalCandidateRegistry:false,
   bothBlocksPositionAndPairMarginalErrorsWithinTolerance:[a,b].every(x=>x.consistency.maxPositionMarginalError<=TOL && x.consistency.maxPairMarginalError<=TOL),
   dataHasTwoCompleteDisjointBlocks:rows.length>=2000
 };
@@ -161,12 +167,12 @@ const report={
  protocol:"pl5-ipf-joint-v1",dataFile:file,rows:rows.length,firstPeriod:rows[0].period,lastPeriod:rows.at(-1).period,
  formula:{alpha:ALPHA,iterations:SWEEPS,prior:"uniform joint",pairTarget:"(count + alpha/100)/(N+alpha)",positionTarget:"joint marginal only",pairOrder:PAIRS},
  evaluation:{method:"strict expanding-window prequential; each forecast uses draws strictly before target draw",blocks:[a,b]},
- modelRegistry:MODELS,multipleTesting:"Holm across six prespecified primary log-loss tests; only one candidate model registered; any future candidate must be added before testing and correction family expanded",
+ modelRegistry:MODELS,multipleTesting:"Holm across all 12 primary tests (six endpoints x two blocks). Only one v1 candidate is registered, but the complete historical universe of previously explored models is not recoverable; global model-search correction is therefore incomplete and blocks acceptance.",
  bootstrap:{method:"circular moving-block bootstrap",blockLength:20,resamples:BOOTSTRAPS,seed:SEED,confidenceLevel:.95},
  decision:{
    accepted:Object.values(gates).every(Boolean) && false,
    gates,
-   reason:"Even if numerical gates pass, this retrospective holdout cannot be confirmatory if it influenced prior model design; an untouched prospective 2,000-draw replication and independent reproduction are still required.",
+   reason:"Historical candidate-model search registry is incomplete, so its full data-snooping penalty cannot be calculated. In addition, these archived periods are retrospective; an untouched prospective 2,000-draw replication and independent reproduction are required.",
    note:"A score improvement is evidence only; fair independent lottery draws remain non-predictable."
  }
 };
