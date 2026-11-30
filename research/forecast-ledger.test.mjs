@@ -8,19 +8,19 @@ import {appendFrozenForecast,verifyLedgerText,validateForecastArtifact} from "./
 function fixture(t) {
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),"pl5-ledger-"));
   t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
-  const forecast=path.join(dir,"forecast.json"),data=path.join(dir,"data.csv"),model=path.join(dir,"model.mjs"),ledger=path.join(dir,"ledger.jsonl");
+  const forecast=path.join(dir,"forecast.json"),data=path.join(dir,"data.csv"),model=path.join(dir,"model.mjs"),ledgerPath=path.join(dir,"ledger.jsonl");
   const probabilities=Array(100000).fill(1/100000);
   fs.writeFileSync(forecast,JSON.stringify({probabilities}));
   fs.writeFileSync(data,"period,date,winningNumber\n2026001,2026-01-01,01234\n");
   fs.writeFileSync(model,"export const modelVersion = 1;\n");
-  return {forecast,data,model,ledger};
+  return {forecast,data,model,ledgerPath};
 }
 
 test("prospective ledger freezes a valid 100,000-state forecast and verifies its hash chain",t=>{
   const f=fixture(t);
   const result=appendFrozenForecast({...f,period:"2026002",drawAt:"2026-01-02T12:00:00.000Z",frozenAt:"2026-01-02T11:59:00.000Z"});
   assert.equal(result.entries,1);
-  assert.equal(verifyLedgerText(fs.readFileSync(f.ledger,"utf8")).valid,true);
+  assert.equal(verifyLedgerText(fs.readFileSync(f.ledgerPath,"utf8")).valid,true);
 });
 
 test("ledger rejects a forecast frozen at or after draw time",t=>{
