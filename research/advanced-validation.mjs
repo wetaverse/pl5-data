@@ -67,8 +67,9 @@ export function equalMassCalibration(confidence, outcome, bins=10) {
 // noisy short-window winners; a floor prevents accidental model extinction.
 export function dynamicWeights(lossHistory, {window=200, minObservations=100, temperature=0.25, priorStrength=100, floor=0.02}={}) {
   const names=Object.keys(lossHistory);
-  if(names.length<2 || !(window>0) || !(minObservations>0) || !(temperature>0) || !(priorStrength>=0) || !(floor>=0) || floor*names.length>=1) throw new Error("invalid dynamic-weight configuration");
+  if(names.length<2 || !Number.isInteger(window) || window<1 || !Number.isInteger(minObservations) || minObservations<1 || !(temperature>0) || !Number.isFinite(temperature) || !(priorStrength>=0) || !Number.isFinite(priorStrength) || !(floor>=0) || !Number.isFinite(floor) || floor*names.length>=1) throw new Error("invalid dynamic-weight configuration");
   const lengths=names.map(n=>lossHistory[n].length);
+  if(names.some(name=>lossHistory[name].some(x=>!Number.isFinite(x)||x<0))) throw new Error("losses must be finite and nonnegative");
   if(new Set(lengths).size!==1) throw new Error("model loss histories must align");
   const n=lengths[0], start=Math.max(0,n-window), count=n-start;
   if(count<minObservations) return Object.fromEntries(names.map(n=>[n,1/names.length]));
