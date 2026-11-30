@@ -198,6 +198,25 @@ export function blendJointModels(models, weights) {
   return normalizeProbability(out);
 }
 
+/**
+ * Construct a forecast-time ensemble from already-computed model forecasts.
+ * Weights are derived strictly from losses with indices < forecastIndex.
+ */
+export function prequentialBlendAtForecast(modelForecasts, lossHistory, forecastIndex, options={}) {
+  if(!Number.isInteger(forecastIndex)||forecastIndex<0)throw new Error("forecast index must be nonnegative");
+  const forecastNames=Object.keys(modelForecasts||{}).sort();
+  const lossNames=Object.keys(lossHistory||{}).sort();
+  if(forecastNames.length<2||forecastNames.join("|")!==lossNames.join("|"))throw new Error("forecast and loss-history model registries must match");
+  for(const name of forecastNames){
+    if(!modelForecasts[name]||modelForecasts[name].length!==STATES)throw new Error("each forecast must contain 100000 outcomes");
+    if(!Array.from(modelForecasts[name]).every(x=>Number.isFinite(x)&&x>=0))throw new Error("forecast probabilities must be finite and nonnegative");
+    if(lossHistory[name].length<forecastIndex)throw new Error("loss history contains too few prior observations");
+  }
+  const weights=dynamicWeightsAt(lossHistory,forecastIndex,options);
+  const joint=blendJointModels(modelForecasts,weights);
+  return {joint,weights,historyObservationsUsed:forecastIndex,weightCutoffExclusive:forecastIndex};
+}
+
 export function ablationSummary(fullModelLoss, ablatedLosses) {
   if(!Number.isFinite(fullModelLoss)||!ablatedLosses||!Object.keys(ablatedLosses).length)throw new Error("invalid ablation inputs");
   return Object.fromEntries(Object.entries(ablatedLosses).map(([module,loss])=>{
