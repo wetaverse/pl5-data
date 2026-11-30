@@ -365,7 +365,7 @@ export function jointScores(probability, outcomeIndex) {
  * is reported explicitly rather than silently clipped.
  */
 export function fitHigherOrderIPFLog(constraints, {iterations=35, initial=null, tolerance=1e-10}={}) {
-  if(!Array.isArray(constraints)||!constraints.length||!Number.isInteger(iterations)||iterations<1)throw new Error("invalid log-IPF configuration");
+  if(!Array.isArray(constraints)||!constraints.length||!Number.isInteger(iterations)||iterations<1||!Number.isFinite(tolerance)||tolerance<=0)throw new Error("invalid log-IPF configuration");
   const prepared=constraints.map(({positions,target})=>{
     if(!Array.isArray(positions)||positions.length<2||positions.length>5||new Set(positions).size!==positions.length||positions.some(x=>!Number.isInteger(x)||x<0||x>=5))throw new Error("invalid interaction positions");
     if(!target||target.length!==10**positions.length)throw new Error("interaction target has wrong dimension");
@@ -390,7 +390,9 @@ export function fitHigherOrderIPFLog(constraints, {iterations=35, initial=null, 
     return max+Math.log(sum);
   };
   const trace=[];
+  let completedIterations=0;
   for(let it=0;it<iterations;it++){
+    completedIterations=it+1;
     for(const {target,cells} of prepared){
       const maxima=new Float64Array(target.length);maxima.fill(-Infinity);
       for(let s=0;s<STATES;s++)if(logp[s]>maxima[cells[s]])maxima[cells[s]]=logp[s];
@@ -416,11 +418,12 @@ export function fitHigherOrderIPFLog(constraints, {iterations=35, initial=null, 
       for(let c=0;c<target.length;c++)maxError=Math.max(maxError,Math.abs(Math.exp(maxima[c]+Math.log(sums[c]))-target[c]));
     }
     trace.push(maxError);
+    if(maxError<=tolerance)break;
   }
   const probability=new Float64Array(STATES);let underflowCells=0;
   for(let s=0;s<STATES;s++){probability[s]=Math.exp(logp[s]);if(probability[s]===0)underflowCells++;}
   const normalized=normalizeProbability(probability);
-  return {probability:normalized,iterations,converged:trace.at(-1)<=tolerance,maxMarginalError:trace.at(-1),maxMarginalErrorByIteration:trace,underflowCells};
+  return {probability:normalized,iterations:completedIterations,converged:trace.at(-1)<=tolerance,maxMarginalError:trace.at(-1),maxMarginalErrorByIteration:trace,underflowCells};
 }
 
 /** Strict prequential wrapper: the forecast at index t can only use losses [0,t). */
