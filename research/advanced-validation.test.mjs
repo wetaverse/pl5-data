@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {normalizeProbability,marginal,referenceMarginal,equalMassCalibration,dynamicWeights,nestedChronologicalFolds,STATES} from "./advanced-validation.mjs";
+import {normalizeProbability,marginal,referenceMarginal,equalMassCalibration,dynamicWeights,nestedChronologicalFolds,fitHigherOrderIPF,STATES} from "./advanced-validation.mjs";
 
 test("normalization rejects zero, negative, NaN and infinite mass",()=>{
   assert.throws(()=>normalizeProbability(new Float64Array(STATES)));
@@ -52,4 +52,21 @@ test("nested folds are chronological and outer test is untouched",()=>{
     assert.ok(x.validationStart<x.validationEnd);
     assert.ok(x.validationEnd<=f.outer.testStart);
   }
+});
+
+test("higher-order IPF fits a smoothed triple interaction target",()=>{
+  const source=new Float64Array(STATES);
+  for(let s=0;s<STATES;s++)source[s]=(Math.floor(s/1000)===0?2:1);
+  const q=normalizeProbability(source);
+  const target=marginal(q,[0,1,2]);
+  const fitted=fitHigherOrderIPF([{positions:[0,1,2],target}],{iterations:2});
+  assert.ok(fitted.maxMarginalError<1e-12);
+  assert.ok(Math.abs(fitted.probability.reduce((a,b)=>a+b,0)-1)<1e-12);
+});
+
+test("higher-order IPF rejects zero cells and malformed target distributions",()=>{
+  const target=new Float64Array(1000);target.fill(.001);target[0]=0;
+  assert.throws(()=>fitHigherOrderIPF([{positions:[0,1,2],target}]));
+  const bad=new Float64Array(1000);bad.fill(.001);bad[0]=.002;
+  assert.throws(()=>fitHigherOrderIPF([{positions:[0,1,2],target:bad}]));
 });
