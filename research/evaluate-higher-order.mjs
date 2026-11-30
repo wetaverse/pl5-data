@@ -219,18 +219,25 @@ function selfTest(){
   const a=weightsAt(fake,2);fake.order2.push(999);fake.order3.push(0);fake.order4.push(999);fake.order5.push(0);fake.uniform.push(0);
   const b=weightsAt(fake,2);assert(JSON.stringify(a)===JSON.stringify(b),"future losses leaked into ensemble weights");
   const sum=Object.values(a).reduce((x,y)=>x+y,0);assert(Math.abs(sum-1)<1e-12,"weights do not sum to one");
-  const rows=Array.from({length:300},(_,i)=>({digits:[Math.floor(i/100)%10,Math.floor(i/10)%10,i%10,(i*7)%10,(i*3)%10]}));
-  for(let order=2;order<=5;order++){
-    const fit=fitOrder(rows,rows.length,order);
-    let mass=0;for(const x of fit.p){assert(Number.isFinite(x)&&x>=0,"invalid fitted probability");mass+=x;}
-    assert(Math.abs(mass-1)<1e-10,"fitted joint does not normalize for order "+order);
-    const targets=buildTargets(rows,rows.length,order);
-    const constraints=FAMILIES[order].map((spec,i)=>({positions:spec.positions,target:targets[i]}));
-    const independent=order===5?Array.from(targets[0]):referenceFitIPF(constraints,{iterations:fit.iterations});
-    let maxDifference=0;for(let state=0;state<STATES;state++)maxDifference=Math.max(maxDifference,Math.abs(fit.p[state]-independent[state]));
-    assert(maxDifference<5e-11,"independent order-"+order+" fit mismatch: "+maxDifference);
+  const datasets=[];
+  datasets.push(Array.from({length:300},(_,i)=>({digits:[Math.floor(i/100)%10,Math.floor(i/10)%10,i%10,(i*7)%10,(i*3)%10]})));
+  let seed=0x51A7C0DE;
+  const next=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed>>>24;};
+  datasets.push(Array.from({length:240},()=>({digits:Array.from({length:5},()=>next()%10)})));
+  for(let datasetIndex=0;datasetIndex<datasets.length;datasetIndex++){
+    const rows=datasets[datasetIndex];
+    for(let order=2;order<=5;order++){
+      const fit=fitOrder(rows,rows.length,order);
+      let mass=0;for(const x of fit.p){assert(Number.isFinite(x)&&x>=0,"invalid fitted probability");mass+=x;}
+      assert(Math.abs(mass-1)<1e-10,"fitted joint does not normalize for order "+order);
+      const targets=buildTargets(rows,rows.length,order);
+      const constraints=FAMILIES[order].map((spec,i)=>({positions:spec.positions,target:targets[i]}));
+      const independent=order===5?Array.from(targets[0]):referenceFitIPF(constraints,{iterations:fit.iterations});
+      let maxDifference=0;for(let state=0;state<STATES;state++)maxDifference=Math.max(maxDifference,Math.abs(fit.p[state]-independent[state]));
+      assert(maxDifference<5e-11,"independent dataset-"+datasetIndex+" order-"+order+" fit mismatch: "+maxDifference);
+    }
   }
-  console.log("PASS: interaction families, causal weights, normalization and independent order-2-to-5 fit reproduction");
+  console.log("PASS: interaction families, causal weights, normalization and independent order-2-to-5 reproduction across structured and seeded-random datasets");
 }
 if(process.argv[2]==="--self-test"){selfTest();process.exit(0);}
 const file=process.argv[2]||"pl5_5digit.csv",rows=parseCSV(fs.readFileSync(file,"utf8"));
