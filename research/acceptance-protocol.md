@@ -35,6 +35,15 @@ This file separates user-fixed constraints from choices that have not been speci
 
 These are not cosmetic details: different choices define different statistical models. Until fixed in a versioned protocol, the joint model cannot be reproduced or fairly evaluated.
 
+## Nested model-family selection
+
+- Every candidate family and hyperparameter combination must be registered before the relevant evaluation interval is opened.
+- Use chronological inner folds to select the candidate; the outer test interval is evaluated exactly once after selection.
+- Candidate fits may use only each fold's training prefix. Inner validation outcomes may rank candidates but may not be used to refit the same fold.
+- Reject duplicate candidate definitions, empty folds, chronology violations, and any inner validation interval crossing the outer test boundary.
+- Report the complete inner ranking and the selected candidate's outer loss. Do not describe the best inner score as an out-of-sample result.
+- Higher interaction order is not a prior preference: compare orders 2 through 5 on identical folds and retain complexity only when outer performance supports it.
+
 ## Evaluation safeguards
 
 - Freeze protocol hash, data hash, code commit, and all forecast probabilities before each draw.
