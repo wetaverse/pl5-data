@@ -45,6 +45,8 @@ function verifyFiles() {
     "research/bayesian-subset-ensemble.test.mjs",
     "research/pure-interaction-loglinear.mjs",
     "research/pure-interaction-loglinear.test.mjs",
+    "research/pure-interaction-scoring.mjs",
+    "research/pure-interaction-scoring.test.mjs",
     "research/evaluate-pure-interaction.mjs",
     DATA
   ];
@@ -61,6 +63,7 @@ function main() {
   run("higher-order evaluator self-test", ["research/evaluate-higher-order.mjs", "--self-test"]);
   run("Bayesian subset ensemble integrity test", ["research/bayesian-subset-ensemble.test.mjs"]);
   run("pure-interaction model integrity test", ["research/pure-interaction-loglinear.test.mjs"]);
+  run("pure-interaction scoring regression test", ["research/pure-interaction-scoring.test.mjs"]);
   if (SELF && !FULL) {
     console.log(JSON.stringify({ status: "SELF_TESTS_PASSED", node: process.version, sourceSha256: hashes }, null, 2));
     return;
