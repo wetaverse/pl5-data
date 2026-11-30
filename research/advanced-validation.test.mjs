@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {normalizeProbability,marginal,referenceMarginal,equalMassCalibration,dynamicWeights,nestedChronologicalFolds,fitHigherOrderIPF,blendJointModels,ablationSummary,robustnessSummary,selectByInnerValidation,shrinkJointTowardUniform,independentJointFromMarginals,multiclassCalibration,categoricalScores,jointScores,fitHigherOrderIPFLog,dynamicWeightsAt,STATES} from "./advanced-validation.mjs";
+import {normalizeProbability,marginal,referenceMarginal,equalMassCalibration,dynamicWeights,nestedChronologicalFolds,fitHigherOrderIPF,blendJointModels,ablationSummary,robustnessSummary,selectByInnerValidation,shrinkJointTowardUniform,independentJointFromMarginals,multiclassCalibration,categoricalScores,jointScores,fitHigherOrderIPFLog,dynamicWeightsAt,smoothedInteractionTarget,STATES} from "./advanced-validation.mjs";
 
 test("normalization rejects zero, negative, NaN and infinite mass",()=>{
   assert.throws(()=>normalizeProbability(new Float64Array(STATES)));
@@ -183,4 +183,19 @@ test("independent reference cross-check covers all ten pair constraints",()=>{
   let max=0;
   for(let s=0;s<STATES;s++)max=Math.max(max,Math.abs(production[s]-independent[s]));
   assert.ok(max<5e-14,"all-pair independent reference mismatch: "+max);
+});
+
+
+test("higher-order target builder preserves ordered digits and Dirichlet smoothing",()=>{
+  const rows=[[0,1,2,3,4],[0,1,2,8,9],[9,8,7,6,5]];
+  const pair=smoothedInteractionTarget(rows,[0,1],300);
+  assert.equal(pair.length,100);
+  assert.ok(Math.abs(pair[1]-(2+3)/(3+300))<1e-15);
+  assert.ok(Math.abs(pair.reduce((a,b)=>a+b,0)-1)<1e-12);
+  const triple=smoothedInteractionTarget(rows,[0,1,2],300);
+  assert.equal(triple.length,1000);
+  assert.ok(Math.abs(triple[12]-(2+.3)/(303))<1e-15);
+  assert.throws(()=>smoothedInteractionTarget(rows,[0,0],300));
+  assert.throws(()=>smoothedInteractionTarget([[0,1,2,3,10]],[0,1],300));
+  assert.throws(()=>smoothedInteractionTarget(rows,[0,1],0));
 });
