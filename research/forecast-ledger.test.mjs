@@ -18,7 +18,8 @@ function fixture(t) {
 
 test("prospective ledger freezes a valid 100,000-state forecast and verifies its hash chain",t=>{
   const f=fixture(t);
-  const drawAt=new Date(Date.now()+3600000).toISOString();\n  const result=appendFrozenForecast({...f,period:"2026002",drawAt});
+  const drawAt=new Date(Date.now()+3600000).toISOString();
+  const result=appendFrozenForecast({...f,period:"2026002",drawAt});
   assert.equal(result.entries,1);
   const frozen=JSON.parse(fs.readFileSync(f.ledgerPath,"utf8"));
   assert.ok(Date.parse(frozen.frozenAt)<=Date.now());
