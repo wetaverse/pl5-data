@@ -206,6 +206,8 @@ function evaluateBlock(rows,start,end,blockNo){
       if(topHit)exact[name]++;
     }
     logs.uniform.push(uniformLog);
+    // Uniform assigns equal mass to every label; deterministic tie-break selects 00000.
+    topConfidence.uniform.push(1/STATES);topCorrect.uniform.push(actual===0);
     const dyn=jointScore(mix,actual);dynamicLosses.push(dyn.logLoss);diffs.dynamic.log.push(uniformLog-dyn.logLoss);diffs.dynamic.brier.push(uniformBrier-dyn.brier);
     let dynTop=0;for(let s=1;s<STATES;s++)if(mix[s]>mix[dynTop])dynTop=s;
     const dynHit=dynTop===actual;topConfidence.dynamic.push(mix[dynTop]);topCorrect.dynamic.push(dynHit);if(dynHit)exact.dynamic++;
