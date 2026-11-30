@@ -13,7 +13,7 @@ function fixture(t) {
   fs.writeFileSync(forecast,JSON.stringify({probabilities}));
   fs.writeFileSync(data,"period,date,winningNumber\n2026001,2026-01-01,01234\n");
   fs.writeFileSync(model,"export const modelVersion = 1;\n");
-  return {forecast,data,model,ledgerPath};
+  return {forecastPath:forecast,dataPath:data,modelPath:model,ledgerPath};
 }
 
 test("prospective ledger freezes a valid 100,000-state forecast and verifies its hash chain",t=>{
