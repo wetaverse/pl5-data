@@ -40,6 +40,9 @@ function verifyFiles() {
     "research/independent-statistical-recheck.mjs",
     "research/forecast-ledger.mjs",
     "research/acceptance-protocol.md",
+    "research/bayesian-subset-ensemble.mjs",
+    "research/evaluate-bayesian-subset.mjs",
+    "research/bayesian-subset-ensemble.test.mjs",
     DATA
   ];
   for (const file of required) assert(fs.existsSync(path.join(ROOT, file)), "missing required file: " + file);
@@ -53,6 +56,7 @@ function main() {
   run("advanced validation self-test", ["research/advanced-validation.mjs", "--self-test"]);
   run("IPF evaluator self-test", ["research/evaluate-ipf.mjs", "--self-test"]);
   run("higher-order evaluator self-test", ["research/evaluate-higher-order.mjs", "--self-test"]);
+  run("Bayesian subset ensemble integrity test", ["research/bayesian-subset-ensemble.test.mjs"]);
   if (SELF && !FULL) {
     console.log(JSON.stringify({ status: "SELF_TESTS_PASSED", node: process.version, sourceSha256: hashes }, null, 2));
     return;
@@ -60,6 +64,7 @@ function main() {
   assert(FULL, "choose --self-test or --full");
   run("locked pairwise IPF retrospective evaluation", ["research/evaluate-ipf.mjs", DATA]);
   run("orders 2-5 prequential evaluation", ["research/evaluate-higher-order.mjs", DATA]);
+  run("Bayesian subset prequential evaluation", ["research/evaluate-bayesian-subset.mjs", DATA]);
   const report = path.join(RESEARCH, "higher-order-evaluation-report.json");
   assert(fs.existsSync(report), "higher-order report missing after evaluator");
   run("independent statistical recheck", ["research/independent-statistical-recheck.mjs"]);
@@ -76,6 +81,7 @@ function main() {
       "research/independent-statistical-recheck.json"
     ],
     higherOrderGates: JSON.parse(fs.readFileSync(report, "utf8")).gates,
+    bayesianSubsetDecision: JSON.parse(fs.readFileSync(path.join(RESEARCH, "bayesian-subset-evaluation.json"), "utf8")).decision,
     independentGates: JSON.parse(fs.readFileSync(recheck, "utf8")).gates,
     note: "Successful execution proves reproducibility of this run only. It does not establish predictive superiority or prospective confirmation."
   };
