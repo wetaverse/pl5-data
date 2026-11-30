@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {normalizeProbability,marginal,referenceMarginal,equalMassCalibration,dynamicWeights,nestedChronologicalFolds,fitHigherOrderIPF,blendJointModels,ablationSummary,robustnessSummary,selectByInnerValidation,shrinkJointTowardUniform,independentJointFromMarginals,multiclassCalibration,categoricalScores,jointScores,STATES} from "./advanced-validation.mjs";
+import {normalizeProbability,marginal,referenceMarginal,equalMassCalibration,dynamicWeights,nestedChronologicalFolds,fitHigherOrderIPF,blendJointModels,ablationSummary,robustnessSummary,selectByInnerValidation,shrinkJointTowardUniform,independentJointFromMarginals,multiclassCalibration,categoricalScores,jointScores,fitHigherOrderIPFLog,STATES} from "./advanced-validation.mjs";
 
 test("normalization rejects zero, negative, NaN and infinite mass",()=>{
   assert.throws(()=>normalizeProbability(new Float64Array(STATES)));
@@ -120,4 +120,23 @@ test("multiclass calibration and proper scores validate full probability vectors
   const joint=new Float64Array(STATES);joint.fill(1/STATES);
   assert.ok(Math.abs(jointScores(joint,0).logLoss-Math.log(STATES))<1e-12);
   assert.throws(()=>multiclassCalibration([[.2,.2],[.5,.5]],[0,1]));
+});
+
+test("log-domain higher-order IPF converges on compatible triple target",()=>{
+  const source=new Float64Array(STATES);
+  for(let s=0;s<STATES;s++)source[s]=(Math.floor(s/1000)===0?3:1);
+  const target=marginal(normalizeProbability(source),[0,1,2]);
+  const fit=fitHigherOrderIPFLog([{positions:[0,1,2],target}],{iterations:3});
+  assert.equal(fit.converged,true);
+  assert.ok(fit.maxMarginalError<1e-10);
+  assert.equal(fit.underflowCells,0);
+});
+
+test("log-domain IPF reports incompatible constraints instead of claiming convergence",()=>{
+  const pair=new Float64Array(100);pair.fill(.01);
+  const triple=new Float64Array(1000);triple.fill(.001);
+  triple[0]=.01;for(let i=1;i<1000;i++)triple[i]=.99/999;
+  const fit=fitHigherOrderIPFLog([{positions:[0,1],target:pair},{positions:[0,1,2],target:triple}],{iterations:2});
+  assert.equal(fit.converged,false);
+  assert.ok(fit.maxMarginalError>1e-10);
 });
