@@ -16,8 +16,11 @@ export function normalizeProbability(input, tolerance = 1e-12) {
   }
   if (!(sum > 0) || !Number.isFinite(sum)) throw new Error("joint distribution has zero or invalid mass");
   for (let i=0;i<p.length;i++) p[i] /= sum;
-  let check = 0;
-  for (const x of p) check += x;
+  let check = 0, checkCorrection = 0;
+  for (const x of p) {
+    const y = x - checkCorrection, t = check + y;
+    checkCorrection = (t - check) - y; check = t;
+  }
   if (!Number.isFinite(check) || Math.abs(check-1)>tolerance) throw new Error("normalization failed tolerance");
   return p;
 }
@@ -49,7 +52,8 @@ export function equalMassCalibration(confidence, outcome, bins=10) {
   if (confidence.length!==outcome.length || !Number.isInteger(bins) || bins<2 || bins>confidence.length) throw new Error("invalid calibration inputs");
   const rows=confidence.map((c,i)=>{
     if(!Number.isFinite(c)||c<0||c>1) throw new Error("confidence outside [0,1]");
-    return {c, y:outcome[i]?1:0, i};
+    if(!(typeof outcome[i]==="boolean" || outcome[i]===0 || outcome[i]===1)) throw new Error("outcomes must be boolean or binary 0/1");
+    return {c, y:(outcome[i]===true || outcome[i]===1)?1:0, i};
   }).sort((a,b)=>a.c-b.c || a.i-b.i);
   let ece=0; const result=[];
   for(let b=0;b<bins;b++){
