@@ -146,6 +146,33 @@ function score(rows,start,end){
     rawForReproduction:{positionLogLossDifferences:posDiff,jointLogLossDifferences:jointDiff}
   };
 }
+function selfTest(){
+  for(let s=0;s<STATES;s++){
+    for(let i=0;i<5;i++)assert(STATE_DIGITS[i][s]===Math.floor(s/10**(4-i))%10,"state digit lookup mismatch");
+    for(let k=0;k<PAIRS.length;k++){
+      const [i,j]=PAIRS[k],expected=STATE_DIGITS[i][s]*10+STATE_DIGITS[j][s];
+      assert(STATE_PAIR_CELL[k][s]===expected,"pair-cell lookup mismatch");
+    }
+  }
+  const p=Float64Array.from({length:STATES},(_,s)=>(s%97+1)/((STATES-1)%97+1));
+  for(let k=0;k<PAIRS.length;k++){
+    const [i,j]=PAIRS[k],old=new Float64Array(100),fast=marginal2(p,k);
+    for(let state=0;state<STATES;state++){
+      const a=Math.floor(state/10**(4-i))%10,b=Math.floor(state/10**(4-j))%10;
+      old[a*10+b]+=p[state];
+    }
+    for(let z=0;z<100;z++)assert(Object.is(old[z],fast[z]),"marginal accumulation changed");
+    const ratio=Float64Array.from({length:100},(_,z)=>(z+1)/100),oldP=new Float64Array(p),fastP=new Float64Array(p),cell=STATE_PAIR_CELL[k];
+    for(let state=0;state<STATES;state++){
+      const a=Math.floor(state/10**(4-i))%10,b=Math.floor(state/10**(4-j))%10;
+      oldP[state]*=ratio[a*10+b];
+    }
+    for(let state=0;state<STATES;state++)fastP[state]*=ratio[cell[state]];
+    for(let state=0;state<STATES;state++)assert(Object.is(oldP[state],fastP[state]),"IPF update changed");
+  }
+  console.log("PASS: precomputed state/pair indices are bitwise-equivalent to direct indexing");
+}
+if(process.argv[2]==="--self-test"){selfTest();process.exit(0);}
 const file=process.argv[2]||"pl5_5digit.csv";
 const rows=parseCSV(fs.readFileSync(file,"utf8"));
 assert(rows.length>=BLOCKS.reduce((a,b)=>a+b,0)+100,"not enough history for 2x1000 test plus warmup");
