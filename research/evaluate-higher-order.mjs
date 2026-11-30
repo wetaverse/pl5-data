@@ -8,8 +8,8 @@ import fs from "node:fs";
 import {referenceFitIPF} from "./independent-reference.mjs";
 
 const STATES=100000, ALPHA=3000, BOOTSTRAPS=2000, SEED=20261130, BLOCK=20;
-const MODEL_MAX_SWEEPS=5, CONVERGENCE_TOL=1e-10;
-const WINDOW=200, MIN_HISTORY=100, TEMPERATURE=.25, PRIOR_STRENGTH=100, WEIGHT_FLOOR=.02;
+const MODEL_MAX_SWEEPS=100, CONVERGENCE_TOL=1e-10;
+const WINDOW=200, MIN_HISTORY=100;
 
 function assert(ok,msg){if(!ok)throw new Error(msg);}
 function parseCSV(s){
@@ -100,17 +100,19 @@ function fitOrder(rows,end,order){
   return {p,maxMarginalError:maxError,iterations};
 }
 function weightsAt(losses,t){
-  const names=Object.keys(losses),start=Math.max(0,t-WINDOW),n=t-start;
-  if(n<MIN_HISTORY)return Object.fromEntries(names.map(k=>[k,1/names.length]));
-  const means=names.map(name=>{
-    let sum=0;for(let i=start;i<t;i++)sum+=losses[name][i];
-    return sum/n;
+  const names=Object.keys(losses);
+  // Fixed-share epochs: restart with equal priors every WINDOW forecasts.
+  // Within an epoch, exponential weights use only strictly prior log-losses.
+  const start=Math.floor(t/WINDOW)*WINDOW;
+  const logWeights=names.map(name=>{
+    let cumulative=0;
+    for(let i=start;i<t;i++)cumulative+=losses[name][i];
+    return -cumulative;
   });
-  const grand=means.reduce((a,b)=>a+b,0)/means.length;
-  const shrunk=means.map(x=>(n*x+PRIOR_STRENGTH*grand)/(n+PRIOR_STRENGTH));
-  const best=Math.min(...shrunk),raw=shrunk.map(x=>Math.exp(-(x-best)/TEMPERATURE));
+  const maxLog=Math.max(...logWeights);
+  const raw=logWeights.map(x=>Math.exp(x-maxLog));
   const total=raw.reduce((a,b)=>a+b,0);
-  return Object.fromEntries(names.map((name,i)=>[name,WEIGHT_FLOOR+(1-WEIGHT_FLOOR*names.length)*raw[i]/total]));
+  return Object.fromEntries(names.map((name,i)=>[name,raw[i]/total]));
 }
 function blend(models,w){
   const p=new Float64Array(STATES);
@@ -233,7 +235,7 @@ const report={
   order4:{constraints:5,iterations:"up to 5; stop at max marginal error <= 1e-10",alpha:ALPHA},
   order5:{constraints:1,iterations:0,alpha:ALPHA,note:"direct smoothed five-way joint target; equivalent to one full-order constraint"}
  },
- ensemble:{method:"rolling prequential exponential loss weights",window:WINDOW,minHistory:MIN_HISTORY,temperature:TEMPERATURE,priorStrength:PRIOR_STRENGTH,weightFloor:WEIGHT_FLOOR,cutoff:"strictly before current forecast; current outcome appended only after scoring"},
+ ensemble:{method:"fixed-share Bayesian/exponential-weights mixture on joint log-loss",window:WINDOW,prior:"equal weights at each 200-forecast epoch",cutoff:"strictly before current forecast; current outcome appended only after scoring",guarantee:"within each epoch cumulative mixture log-loss is at most log(4) above the best fixed component in that epoch"},
  evaluation:{method:"same strict expanding-window forecasts for all four models, ensemble and uniform baseline",blocks},
  multipleTesting:{method:"Holm across 24 tests: four orders plus dynamic versus uniform, log-loss and Brier, plus dynamic versus past-selected best single model, log-loss and Brier, in each block",tests:all.length,allTestsPass:testsPass},
  gates:{
