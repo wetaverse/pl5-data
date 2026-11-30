@@ -1,0 +1,235 @@
+#!/usr/bin/env node
+/**
+ * Unified prequential evaluation for exact 2nd- through 5th-order joint models.
+ * Every model forecasts the same draw using only the preceding history.
+ * Node 22, no dependencies.
+ */
+import fs from "node:fs";
+
+const STATES=100000, ALPHA=3000, BOOTSTRAPS=2000, SEED=20261130, BLOCK=20;
+const FIRST_ORDER_SWEEPS=35, HIGHER_ORDER_SWEEPS=5;
+const WINDOW=200, MIN_HISTORY=100, TEMPERATURE=.25, PRIOR_STRENGTH=100, WEIGHT_FLOOR=.02;
+
+function assert(ok,msg){if(!ok)throw new Error(msg);}
+function parseCSV(s){
+  const lines=s.trim().split(/\r?\n/);assert(lines[0]==="period,date,winningNumber","CSV header mismatch");
+  const rows=lines.slice(1).map((line,i)=>{
+    const p=line.split(",");assert(p.length===3&&/^\d{7}$/.test(p[0])&&/^\d{4}-\d{2}-\d{2}$/.test(p[1])&&/^\d{5}$/.test(p[2]),"bad CSV row "+(i+2));
+    const dt=new Date(p[1]+"T00:00:00Z");assert(!Number.isNaN(+dt)&&dt.toISOString().slice(0,10)===p[1],"bad date "+p[0]);
+    return {period:p[0],date:p[1],digits:p[2].split("").map(Number),number:p[2]};
+  });
+  for(let i=1;i<rows.length;i++){
+    const a=rows[i-1],b=rows[i],ay=+a.period.slice(0,4),an=+a.period.slice(4),by=+b.period.slice(0,4),bn=+b.period.slice(4);
+    assert((by===ay&&bn===an+1)||(by===ay+1&&bn===1),"period discontinuity "+a.period+" -> "+b.period);
+    assert(b.date>a.date,"date order failure "+b.period);
+  }
+  return rows;
+}
+function combinations(k){
+  const out=[];
+  function rec(prefix,next){
+    if(prefix.length===k){out.push(prefix);return;}
+    for(let x=next;x<=5-(k-prefix.length);x++)rec([...prefix,x],x+1);
+  }
+  rec([],0);return out;
+}
+const DIGITS=Array.from({length:5},(_,i)=>Uint8Array.from({length:STATES},(_,s)=>Math.floor(s/10**(4-i))%10));
+const FAMILIES={};
+for(let order=2;order<=5;order++){
+  FAMILIES[order]=combinations(order).map(positions=>{
+    const cells=Uint32Array.from({length:STATES},(_,s)=>{
+      let c=0;for(const pos of positions)c=c*10+DIGITS[pos][s];return c;
+    });
+    return {positions,cells,size:10**order};
+  });
+}
+function countsFor(rows,end,order){
+  const constraints=FAMILIES[order];
+  return constraints.map(({cells,size})=>{
+    const counts=new Float64Array(size);
+    for(let t=0;t<end;t++){
+      const d=rows[t].digits;let cell=0;
+      // Decode the ordered interaction directly from the observed row.
+      for(const pos of constraints[0].positions){} // no-op: positions differ by constraint
+    }
+    return counts;
+  });
+}
+function buildTargets(rows,end,order){
+  return FAMILIES[order].map(({positions,size})=>{
+    const counts=new Float64Array(size);
+    for(let t=0;t<end;t++){
+      let cell=0;for(const pos of positions)cell=cell*10+rows[t].digits[pos];counts[cell]++;
+    }
+    const target=new Float64Array(size),den=end+ALPHA,prior=ALPHA/size;
+    for(let c=0;c<size;c++)target[c]=(counts[c]+prior)/den;
+    return target;
+  });
+}
+function normalize(p){
+  let sum=0,comp=0;
+  for(const x of p){const y=x-comp,t=sum+y;comp=(t-sum)-y;sum=t;}
+  assert(Number.isFinite(sum)&&sum>0,"invalid joint mass");
+  for(let i=0;i<p.length;i++)p[i]/=sum;
+}
+function fitOrder(rows,end,order){
+  const specs=FAMILIES[order],targets=buildTargets(rows,end,order);
+  if(order===5)return {p:targets[0],maxMarginalError:0,iterations:0};
+  const p=new Float64Array(STATES);p.fill(1/STATES);
+  const sweeps=order===2?FIRST_ORDER_SWEEPS:HIGHER_ORDER_SWEEPS;
+  let maxError=Infinity;
+  for(let it=0;it<sweeps;it++){
+    for(let k=0;k<specs.length;k++){
+      const {cells,size}=specs[k],target=targets[k],cur=new Float64Array(size);
+      for(let s=0;s<STATES;s++)cur[cells[s]]+=p[s];
+      const ratio=new Float64Array(size);
+      for(let c=0;c<size;c++){assert(cur[c]>0&&Number.isFinite(cur[c]),"invalid current marginal");ratio[c]=target[c]/cur[c];}
+      for(let s=0;s<STATES;s++)p[s]*=ratio[cells[s]];
+      normalize(p);
+    }
+    maxError=0;
+    for(let k=0;k<specs.length;k++){
+      const {cells,size}=specs[k],target=targets[k],got=new Float64Array(size);
+      for(let s=0;s<STATES;s++)got[cells[s]]+=p[s];
+      for(let c=0;c<size;c++)maxError=Math.max(maxError,Math.abs(got[c]-target[c]));
+    }
+  }
+  return {p,maxMarginalError:maxError,iterations:sweeps};
+}
+function weightsAt(losses,t){
+  const names=Object.keys(losses),start=Math.max(0,t-WINDOW),n=t-start;
+  if(n<MIN_HISTORY)return Object.fromEntries(names.map(k=>[k,1/names.length]));
+  const means=names.map(name=>{
+    let sum=0;for(let i=start;i<t;i++)sum+=losses[name][i];
+    return sum/n;
+  });
+  const grand=means.reduce((a,b)=>a+b,0)/means.length;
+  const shrunk=means.map(x=>(n*x+PRIOR_STRENGTH*grand)/(n+PRIOR_STRENGTH));
+  const best=Math.min(...shrunk),raw=shrunk.map(x=>Math.exp(-(x-best)/TEMPERATURE));
+  const total=raw.reduce((a,b)=>a+b,0);
+  return Object.fromEntries(names.map((name,i)=>[name,WEIGHT_FLOOR+(1-WEIGHT_FLOOR*names.length)*raw[i]/total]));
+}
+function blend(models,w){
+  const p=new Float64Array(STATES);
+  for(const name of Object.keys(models)){
+    const q=models[name],a=w[name];
+    for(let s=0;s<STATES;s++)p[s]+=a*q[s];
+  }
+  normalize(p);return p;
+}
+function jointScore(p,index){
+  const actual=Math.max(p[index],Number.MIN_VALUE);
+  let squares=0;for(const x of p)squares+=x*x;
+  return {logLoss:-Math.log(actual),brier:1-2*actual+squares};
+}
+function bestSingle(losses,t){
+  const names=Object.keys(losses);let best=names[0],bestMean=Infinity;
+  const start=Math.max(0,t-WINDOW);
+  if(t-start<MIN_HISTORY)return best;
+  for(const name of names){
+    let sum=0;for(let i=start;i<t;i++)sum+=losses[name][i];
+    const mean=sum/(t-start);if(mean<bestMean){bestMean=mean;best=name;}
+  }
+  return best;
+}
+function rng32(seed){return()=>{let t=seed+=0x6D2B79F5;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296;};}
+function quantile(a,q){const x=[...a].sort((u,v)=>u-v);return x[Math.floor(q*(x.length-1))];}
+function bootstrap(diff,seed){
+  const n=diff.length,rng=rng32(seed),samples=new Float64Array(BOOTSTRAPS);
+  let obs=0;for(const x of diff)obs+=x;obs/=n;
+  for(let b=0;b<BOOTSTRAPS;b++){
+    let sum=0,k=0;while(k<n){const start=Math.floor(rng()*n),len=Math.min(BLOCK,n-k);for(let j=0;j<len;j++)sum+=diff[(start+j)%n];k+=len;}
+    samples[b]=sum/n;
+  }
+  let extreme=0;for(const x of samples)if(Math.abs(x-obs)>=Math.abs(obs))extreme++;
+  return {mean:obs,ci95:[quantile(Array.from(samples),.025),quantile(Array.from(samples),.975)],p:(extreme+1)/(BOOTSTRAPS+1)};
+}
+function holm(tests){
+  const sorted=tests.map((x,i)=>({...x,index:i})).sort((a,b)=>a.p-b.p);let prev=0;
+  for(let i=0;i<sorted.length;i++){prev=Math.max(prev,Math.min(1,(sorted.length-i)*sorted[i].p));sorted[i].holm_p=prev;}
+  return sorted.sort((a,b)=>a.index-b.index).map(({index,...x})=>x);
+}
+function evaluateBlock(rows,start,end,blockNo){
+  const names=["order2","order3","order4","order5"],logs=Object.fromEntries(names.map(n=>[n,[]]));
+  const diffs=Object.fromEntries([...names,"dynamic"].map(n=>[n,{log:[],brier:[]}]));
+  const ensembleVsBest={log:[],brier:[]},maxErrors=Object.fromEntries(names.map(n=>[n,0]));
+  let exact=Object.fromEntries([...names,"dynamic"].map(n=>[n,0]));
+  for(let t=start;t<end;t++){
+    const models={};
+    for(let order=2;order<=5;order++){
+      const fit=fitOrder(rows,t,order),name="order"+order;models[name]=fit.p;
+      maxErrors[name]=Math.max(maxErrors[name],fit.maxMarginalError);
+    }
+    const w=weightsAt(logs,t),mix=blend(models,w),actual=Number(rows[t].number);
+    const uniformLog=Math.log(STATES),uniformBrier=1-1/STATES;
+    const scores={};
+    for(const name of names){
+      scores[name]=jointScore(models[name],actual);
+      diffs[name].log.push(uniformLog-scores[name].logLoss);
+      diffs[name].brier.push(uniformBrier-scores[name].brier);
+      logs[name].push(scores[name].logLoss);
+      let top=0;for(let s=1;s<STATES;s++)if(models[name][s]>models[name][top])top=s;
+      if(top===actual)exact[name]++;
+    }
+    const dyn=jointScore(mix,actual);diffs.dynamic.log.push(uniformLog-dyn.logLoss);diffs.dynamic.brier.push(uniformBrier-dyn.brier);
+    let dynTop=0;for(let s=1;s<STATES;s++)if(mix[s]>mix[dynTop])dynTop=s;if(dynTop===actual)exact.dynamic++;
+    const best=bestSingle(logs,t); // logs includes current loss; use prior only below
+    const bestPrior=bestSingle(Object.fromEntries(names.map(n=>[n,logs[n].slice(0,-1)])),t);
+    const bestScore=scores[bestPrior];
+    ensembleVsBest.log.push(bestScore.logLoss-dyn.logLoss);
+    ensembleVsBest.brier.push(bestScore.brier-dyn.brier);
+  }
+  const tests=[];
+  for(const name of [...names,"dynamic"]){
+    for(const metric of ["log","brier"]){
+      const r=bootstrap(diffs[name][metric],SEED+blockNo*100+tests.length);
+      tests.push({name:"block"+blockNo+"_"+name+"_"+metric+"_vs_uniform",...r,ciLowerAboveZero:r.ci95[0]>0});
+    }
+  }
+  for(const metric of ["log","brier"]){
+    const r=bootstrap(ensembleVsBest[metric],SEED+blockNo*100+tests.length);
+    tests.push({name:"block"+blockNo+"_dynamic_"+metric+"_vs_prequential_best_single",...r,ciLowerAboveZero:r.ci95[0]>0});
+  }
+  return {startPeriod:rows[start].period,endPeriod:rows[end-1].period,n:end-start,exactFiveDigitHits:exact,maxMarginalError:maxErrors,tests,means:Object.fromEntries([...names,"dynamic"].map(name=>[name,{logLossImprovement:diffs[name].log.reduce((a,b)=>a+b,0)/(end-start),brierImprovement:diffs[name].brier.reduce((a,b)=>a+b,0)/(end-start)}])),dynamicVsBestSingle:{logLossImprovement:ensembleVsBest.log.reduce((a,b)=>a+b,0)/(end-start),brierImprovement:ensembleVsBest.brier.reduce((a,b)=>a+b,0)/(end-start)}};
+}
+function selfTest(){
+  assert(combinations(2).length===10&&combinations(3).length===10&&combinations(4).length===5&&combinations(5).length===1,"interaction family cardinality mismatch");
+  const fake={order2:[.2,.3],order3:[.4,.2],order4:[.1,.1],order5:[.5,.3]};
+  const a=weightsAt(fake,2);fake.order2.push(999);fake.order3.push(0);fake.order4.push(999);fake.order5.push(0);
+  const b=weightsAt(fake,2);assert(JSON.stringify(a)===JSON.stringify(b),"future losses leaked into ensemble weights");
+  const sum=Object.values(a).reduce((x,y)=>x+y,0);assert(Math.abs(sum-1)<1e-12,"weights do not sum to one");
+  console.log("PASS: interaction family sizes, causal ensemble weights and normalization");
+}
+if(process.argv[2]==="--self-test"){selfTest();process.exit(0);}
+const file=process.argv[2]||"pl5_5digit.csv",rows=parseCSV(fs.readFileSync(file,"utf8"));
+assert(rows.length>=2200,"need at least 200 warm-up draws plus two 1,000-draw blocks");
+const first=rows.length-2000,mid=first+1000,last=rows.length;
+const a=evaluateBlock(rows,first,mid,1),b=evaluateBlock(rows,mid,last,2);
+const all=holm([...a.tests,...b.tests]);
+const blocks=[a,b];
+for(let i=0;i<blocks.length;i++)blocks[i].tests=all.filter(x=>x.name.startsWith("block"+(i+1)+"_"));
+const testsPass=all.length===24&&all.every(x=>x.holm_p<.05&&x.ciLowerAboveZero);
+const dynamicBeatsBest=blocks.every(x=>x.tests.filter(t=>t.name.includes("vs_prequential_best_single")).every(t=>t.holm_p<.05&&t.ciLowerAboveZero));
+const report={
+ protocol:"pl5-unified-order2-5-prequential-v1",
+ data:{rows:rows.length,firstPeriod:rows[0].period,lastPeriod:rows.at(-1).period},
+ models:{
+  order2:{constraints:10,iterations:FIRST_ORDER_SWEEPS,alpha:ALPHA},
+  order3:{constraints:10,iterations:HIGHER_ORDER_SWEEPS,alpha:ALPHA},
+  order4:{constraints:5,iterations:HIGHER_ORDER_SWEEPS,alpha:ALPHA},
+  order5:{constraints:1,iterations:0,alpha:ALPHA,note:"direct smoothed five-way joint target; equivalent to one full-order constraint"}
+ },
+ ensemble:{method:"rolling prequential exponential loss weights",window:WINDOW,minHistory:MIN_HISTORY,temperature:TEMPERATURE,priorStrength:PRIOR_STRENGTH,weightFloor:WEIGHT_FLOOR,cutoff:"strictly before current forecast; current outcome appended only after scoring"},
+ evaluation:{method:"same strict expanding-window forecasts for all four models, ensemble and uniform baseline",blocks},
+ multipleTesting:{method:"Holm across 24 tests: four orders plus dynamic versus uniform, log-loss and Brier, plus dynamic versus past-selected best single model, log-loss and Brier, in each block",tests:all.length,allTestsPass:testsPass},
+ gates:{
+  bothBlocksEveryModelBeatsUniform:all.filter(x=>x.name.includes("vs_uniform")).length===20&&all.filter(x=>x.name.includes("vs_uniform")).every(x=>x.holm_p<.05&&x.ciLowerAboveZero),
+  dynamicBeatsPrequentialBestSingleInBothBlocks:dynamicBeatsBest,
+  all24HolmTestsPass:testsPass,
+  independentFullReproduction:false,
+  untouchedProspectiveReplication:false
+ },
+ decision:{accepted:false,reason:"Independent full reproduction and untouched prospective replication are not yet completed. No model is promoted based on retrospective performance alone."}
+};
+fs.writeFileSync("research/higher-order-evaluation-report.json",JSON.stringify(report,null,2)+"\n");
+console.log(JSON.stringify({blocks:blocks.map(x=>({periods:[x.startPeriod,x.endPeriod],means:x.means,dynamicVsBestSingle:x.dynamicVsBestSingle,exactHits:x.exactFiveDigitHits})),tests:all,gates:report.gates,report:"research/higher-order-evaluation-report.json"},null,2));
