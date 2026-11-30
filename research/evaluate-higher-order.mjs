@@ -157,7 +157,7 @@ function holm(tests){
 function evaluateBlock(rows,start,end,blockNo){
   const names=["order2","order3","order4","order5"],logs=Object.fromEntries(names.map(n=>[n,[]]));
   const diffs=Object.fromEntries([...names,"dynamic"].map(n=>[n,{log:[],brier:[]}]));
-  const ensembleVsBest={log:[],brier:[]},maxErrors=Object.fromEntries(names.map(n=>[n,0]));
+  const ensembleVsBest={log:[],brier:[]},dynamicLosses=[],maxErrors=Object.fromEntries(names.map(n=>[n,0]));
   let exact=Object.fromEntries([...names,"dynamic"].map(n=>[n,0]));
   for(let t=start;t<end;t++){
     const models={};
@@ -177,7 +177,7 @@ function evaluateBlock(rows,start,end,blockNo){
       let top=0;for(let s=1;s<STATES;s++)if(models[name][s]>models[name][top])top=s;
       if(top===actual)exact[name]++;
     }
-    const dyn=jointScore(mix,actual);diffs.dynamic.log.push(uniformLog-dyn.logLoss);diffs.dynamic.brier.push(uniformBrier-dyn.brier);
+    const dyn=jointScore(mix,actual);dynamicLosses.push(dyn.logLoss);diffs.dynamic.log.push(uniformLog-dyn.logLoss);diffs.dynamic.brier.push(uniformBrier-dyn.brier);
     let dynTop=0;for(let s=1;s<STATES;s++)if(mix[s]>mix[dynTop])dynTop=s;if(dynTop===actual)exact.dynamic++;
     const bestPrior=bestSingle(logs,localIndex);
     const bestScore=scores[bestPrior];
@@ -195,7 +195,15 @@ function evaluateBlock(rows,start,end,blockNo){
     const r=bootstrap(ensembleVsBest[metric],SEED+blockNo*100+tests.length);
     tests.push({name:"block"+blockNo+"_dynamic_"+metric+"_vs_prequential_best_single",...r,ciLowerAboveZero:r.ci95[0]>0});
   }
-  return {startPeriod:rows[start].period,endPeriod:rows[end-1].period,n:end-start,exactFiveDigitHits:exact,maxMarginalError:maxErrors,tests,means:Object.fromEntries([...names,"dynamic"].map(name=>[name,{logLossImprovement:diffs[name].log.reduce((a,b)=>a+b,0)/(end-start),brierImprovement:diffs[name].brier.reduce((a,b)=>a+b,0)/(end-start)}])),dynamicVsBestSingle:{logLossImprovement:ensembleVsBest.log.reduce((a,b)=>a+b,0)/(end-start),brierImprovement:ensembleVsBest.brier.reduce((a,b)=>a+b,0)/(end-start)},rawDifferences:diffs,rawDynamicVsBestSingle:ensembleVsBest};
+  const epochRegrets=[];
+  for(let from=0;from<dynamicLosses.length;from+=WINDOW){
+    const to=Math.min(dynamicLosses.length,from+WINDOW);
+    let mixLoss=0;for(let i=from;i<to;i++)mixLoss+=dynamicLosses[i];
+    const componentLosses=names.map(name=>{let sum=0;for(let i=from;i<to;i++)sum+=logs[name][i];return sum;});
+    epochRegrets.push({from,to,mixtureMinusBestFixed:mixLoss-Math.min(...componentLosses),bound:Math.log(names.length)});
+  }
+  const maxEpochRegret=Math.max(...epochRegrets.map(x=>x.mixtureMinusBestFixed));
+  return {startPeriod:rows[start].period,endPeriod:rows[end-1].period,n:end-start,exactFiveDigitHits:exact,maxMarginalError:maxErrors,tests,means:Object.fromEntries([...names,"dynamic"].map(name=>[name,{logLossImprovement:diffs[name].log.reduce((a,b)=>a+b,0)/(end-start),brierImprovement:diffs[name].brier.reduce((a,b)=>a+b,0)/(end-start)}])),dynamicVsBestSingle:{logLossImprovement:ensembleVsBest.log.reduce((a,b)=>a+b,0)/(end-start),brierImprovement:ensembleVsBest.brier.reduce((a,b)=>a+b,0)/(end-start)},fixedShareRegret:{epochs:epochRegrets,maxEpochRegret,logKBound:Math.log(names.length),satisfied:epochRegrets.every(x=>x.mixtureMinusBestFixed<=x.bound+1e-9)},rawDifferences:diffs,rawDynamicVsBestSingle:ensembleVsBest};
 }
 function selfTest(){
   assert(combinations(2).length===10&&combinations(3).length===10&&combinations(4).length===5&&combinations(5).length===1,"interaction family cardinality mismatch");
@@ -243,6 +251,7 @@ const report={
   dynamicBeatsPrequentialBestSingleInBothBlocks:dynamicBeatsBest,
   all24HolmTestsPass:testsPass,
   allModelMarginalsConverged:blocks.every(x=>Object.values(x.maxMarginalError).every(e=>e<=CONVERGENCE_TOL)),
+  fixedShareLogLossRegretBound:blocks.every(x=>x.fixedShareRegret.satisfied),
   completeHistoricalCandidateRegistry:false,
   independentFullForecastReproduction:false,
   untouchedProspectiveReplication:false
