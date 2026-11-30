@@ -2,6 +2,12 @@ name: PL5 locked IPF acceptance
 
 on:
   workflow_dispatch:
+    inputs:
+      run_full_evaluation:
+        description: "Run the full locked 2,000-draw evaluation"
+        required: true
+        default: true
+        type: boolean
   push:
     branches:
       - validation/pl5-acceptance-harness
@@ -18,9 +24,9 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  evaluate:
+  validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 360
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
         with:
@@ -30,6 +36,19 @@ jobs:
           node-version: "22"
       - name: Validate harness
         run: node --test research/evaluate-ipf.test.mjs
+
+  evaluate:
+    if: github.event_name == 'workflow_dispatch' && inputs.run_full_evaluation == true
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: validation/pl5-acceptance-harness
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
       - name: Run locked 2,000-draw prequential evaluation
         run: node research/evaluate-ipf.mjs pl5_5digit.csv
       - name: Upload immutable evaluation report
