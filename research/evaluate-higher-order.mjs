@@ -5,6 +5,7 @@
  * Node 22, no dependencies.
  */
 import fs from "node:fs";
+import crypto from "node:crypto";
 import {referenceFitIPF} from "./independent-reference.mjs";
 
 const STATES=100000, PRIOR_PER_CELL=30, BOOTSTRAPS=2000, SEED=20261130, BLOCK=20;
@@ -12,6 +13,7 @@ const MODEL_MAX_SWEEPS=35, CONVERGENCE_TOL=1e-7;
 const WINDOW=200, MIN_HISTORY=100;
 
 function assert(ok,msg){if(!ok)throw new Error(msg);}
+function sha256(bytes){return crypto.createHash("sha256").update(bytes).digest("hex");}
 function parseCSV(s){
   const lines=s.trim().split(/\r?\n/);assert(lines[0]==="period,date,winningNumber","CSV header mismatch");
   const rows=lines.slice(1).map((line,i)=>{
@@ -271,7 +273,7 @@ function selfTest(){
   console.log("PASS: interaction families, causal weights, normalization, independent order-2-to-5 reproduction and top-label calibration diagnostics");
 }
 if(process.argv[2]==="--self-test"){selfTest();process.exit(0);}
-const file=process.argv[2]||"pl5_5digit.csv",rows=parseCSV(fs.readFileSync(file,"utf8"));
+const file=process.argv[2]||"pl5_5digit.csv",dataBytes=fs.readFileSync(file),rows=parseCSV(dataBytes.toString("utf8"));
 assert(rows.length>=2200,"need at least 200 warm-up draws plus two 1,000-draw blocks");
 const first=rows.length-2000,mid=first+1000,last=rows.length;
 const a=evaluateBlock(rows,first,mid,1),b=evaluateBlock(rows,mid,last,2);
@@ -282,6 +284,7 @@ const testsPass=all.length===24&&all.every(x=>x.holm_p<.05&&x.ciLowerAboveZero);
 const dynamicBeatsBest=blocks.every(x=>x.tests.filter(t=>t.name.includes("vs_prequential_best_single")).every(t=>t.holm_p<.05&&t.ciLowerAboveZero));
 const report={
  protocol:"pl5-unified-order2-5-prequential-v1",
+ provenance:{hashAlgorithm:"SHA-256",dataFile:file,dataSha256:sha256(dataBytes),evaluatorSha256:sha256(fs.readFileSync(new URL(import.meta.url))),independentReferenceSha256:sha256(fs.readFileSync(new URL("./independent-reference.mjs",import.meta.url))),nodeVersion:process.version,forecastPeriods:{block1:[rows[first].period,rows[mid-1].period],block2:[rows[mid].period,rows[last-1].period]},freezeRule:"deterministic source/data hashes identify the exact retrospective evaluation inputs; this is not a substitute for a prospectively timestamped forecast ledger"},
  data:{rows:rows.length,firstPeriod:rows[0].period,lastPeriod:rows.at(-1).period},
  models:{
   order2:{constraints:10,iterations:`up to ${MODEL_MAX_SWEEPS}; stop at max marginal error <= ${CONVERGENCE_TOL}`,priorPerCell:PRIOR_PER_CELL,alpha:PRIOR_PER_CELL*100},
