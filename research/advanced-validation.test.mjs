@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {normalizeProbability,marginal,referenceMarginal,equalMassCalibration,dynamicWeights,nestedChronologicalFolds,fitHigherOrderIPF,blendJointModels,ablationSummary,robustnessSummary,selectByInnerValidation,shrinkJointTowardUniform,independentJointFromMarginals,multiclassCalibration,categoricalScores,jointScores,fitHigherOrderIPFLog,dynamicWeightsAt,smoothedInteractionTarget,buildInteractionConstraints,STATES} from "./advanced-validation.mjs";
+import {normalizeProbability,marginal,referenceMarginal,equalMassCalibration,dynamicWeights,nestedChronologicalFolds,fitHigherOrderIPF,blendJointModels,ablationSummary,robustnessSummary,selectByInnerValidation,shrinkJointTowardUniform,independentJointFromMarginals,multiclassCalibration,categoricalScores,jointScores,fitHigherOrderIPFLog,dynamicWeightsAt,smoothedInteractionTarget,buildInteractionConstraints,runNestedChronologicalSelection,STATES} from "./advanced-validation.mjs";
 
 test("normalization rejects zero, negative, NaN and infinite mass",()=>{
   assert.throws(()=>normalizeProbability(new Float64Array(STATES)));
@@ -214,4 +214,31 @@ test("interaction-family builder enumerates all subsets deterministically throug
   assert.equal(throughFive.at(-1).target.length,100000);
   assert.throws(()=>buildInteractionConstraints(rows,{minOrder:1,maxOrder:3}));
   assert.throws(()=>buildInteractionConstraints(rows,{minOrder:4,maxOrder:3}));
+});
+
+
+test("nested selector chooses only on inner folds and evaluates outer test once",()=>{
+  const split={
+    inner:[
+      {trainStart:0,trainEnd:10,validationStart:10,validationEnd:15},
+      {trainStart:0,trainEnd:15,validationStart:15,validationEnd:20}
+    ],
+    outer:{trainStart:0,trainEnd:20,testStart:20,testEnd:25}
+  };
+  const calls=[];
+  const result=runNestedChronologicalSelection([{order:2},{order:3}],split,(candidate,fold)=>{
+    calls.push({order:candidate.order,role:fold.role,start:fold.validationStart,end:fold.validationEnd});
+    return fold.role==="outer"?.4:(candidate.order===3?.2:.3);
+  });
+  assert.equal(result.selected.order,3);
+  assert.equal(result.outer.loss,.4);
+  assert.equal(calls.filter(x=>x.role==="outer").length,1);
+  assert.ok(calls.filter(x=>x.role==="inner").every(x=>x.end<=20));
+});
+
+test("nested selector rejects duplicated candidates and outer leakage",()=>{
+  const split={inner:[{trainStart:0,trainEnd:10,validationStart:10,validationEnd:20}],outer:{trainStart:0,trainEnd:20,testStart:20,testEnd:30}};
+  assert.throws(()=>runNestedChronologicalSelection([{a:1},{a:1}],split,()=>.2));
+  const bad={...split,inner:[{trainStart:0,trainEnd:10,validationStart:10,validationEnd:21}]};
+  assert.throws(()=>runNestedChronologicalSelection([{a:1}],bad,()=>.2));
 });
