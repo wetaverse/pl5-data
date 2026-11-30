@@ -88,8 +88,12 @@ function fitIPF(rows,end){
 function brier10(q,y){let z=0;for(let d=0;d<10;d++){const e=q[d]-(d===y?1:0);z+=e*e;}return z;}
 function calibration(pred,truth,bins=10){
   const arr=pred.map((p,i)=>({c:Math.max(...p),hit:p.indexOf(Math.max(...p))===truth[i]})).sort((a,b)=>a.c-b.c);
+  return calibrationConfidence(arr.map(x=>x.c),arr.map(x=>x.hit),bins);
+}
+function calibrationConfidence(confidence,correct,bins=10){
+  const arr=confidence.map((c,i)=>({c,hit:correct[i]})).sort((a,b)=>a.c-b.c);
   let ece=0;const rows=[];
-  for(let b=0;b<bins;b++){const lo=Math.floor(b*arr.length/bins),hi=Math.floor((b+1)*arr.length/bins);let c=0,h=0;for(let i=lo;i<hi;i++){c+=arr[i].c;h+=arr[i].hit?1:0;}const conf=c/(hi-lo),acc=h/(hi-lo);ece+=(hi-lo)/arr.length*Math.abs(conf-acc);rows.push({n:hi-lo,confidence:conf,accuracy:acc});}
+  for(let b=0;b<bins;b++){const lo=Math.floor(b*arr.length/bins),hi=Math.floor((b+1)*arr.length/bins);if(hi===lo)continue;let c=0,h=0;for(let i=lo;i<hi;i++){c+=arr[i].c;h+=arr[i].hit?1:0;}const conf=c/(hi-lo),acc=h/(hi-lo);ece+=(hi-lo)/arr.length*Math.abs(conf-acc);rows.push({n:hi-lo,confidence:conf,accuracy:acc});}
   return {ece,bins:rows};
 }
 function mulberry32(a){return function(){let t=a+=0x6D2B79F5;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296;};}
@@ -109,13 +113,17 @@ function holm(items){
 }
 function score(rows,start,end){
   const n=end-start, posDiff=Array.from({length:5},()=>[]), posBrier=Array.from({length:5},()=>[]), jointDiff=[],jointBrier=[],posPred=Array.from({length:5},()=>[]),posTruth=Array.from({length:5},()=>[]),jointPred=[],jointTruth=[];
-  let exactHits=0, marginalIdentityFailures=0, maxMargErr=0,maxPairErr=0;
+  let exactHits=0, maxMargErr=0,maxPairErr=0;
+  const jointTopConfidence=[],jointTopCorrect=[];
   for(let t=start;t<end;t++){
     const f=fitIPF(rows,t),d=rows[t].digits,idx=+rows[t].number;
     const pp=f.p[idx], jl=-Math.log(Math.max(pp,Number.MIN_VALUE)),jb=1-2*pp+f.p.reduce((s,x)=>s+x*x,0);
     jointDiff.push(Math.log(STATES)-jl);jointBrier.push(1-1/STATES-jb);
-    jointPred.push(Array.from({length:10},(_,k)=>{let v=0;for(let s=k*10000;s<(k+1)*10000;s++)v+=f.p[s];return v;}));jointTruth.push(d[0]);
-    if(pp>0.999999)exactHits++;
+    // Joint calibration is based on the maximum probability among all 100,000 outcomes.
+    let bestIndex=0,bestProb=-1;
+    for(let s=0;s<STATES;s++)if(f.p[s]>bestProb){bestProb=f.p[s];bestIndex=s;}
+    if(bestIndex===idx)exactHits++;
+    jointTopConfidence.push(bestProb);jointTopCorrect.push(bestIndex===idx);
     maxMargErr=Math.max(maxMargErr,f.maxPositionMarginalError);maxPairErr=Math.max(maxPairErr,f.maxPairMarginalError);
     for(let i=0;i<5;i++){
       const q=f.marg[i],loss=-Math.log(Math.max(q[d[i]],Number.MIN_VALUE)),br=brier10(q,d[i]);
@@ -131,7 +139,7 @@ function score(rows,start,end){
     n,startPeriod:rows[start].period,endPeriod:rows[end-1].period,
     exactFiveDigitHits:exactHits,
     position:posDiff.map((a,i)=>({position:i+1,meanLogLossImprovement:mean(a),meanBrierImprovement:mean(posBrier[i]),topLabelCalibration:calibration(posPred[i],posTruth[i]).ece})),
-    joint:{meanLogLossImprovement:mean(jointDiff),meanBrierImprovement:mean(jointBrier),topLabelCalibration:calibration(jointPred,jointTruth).ece},
+    joint:{meanLogLossImprovement:mean(jointDiff),meanBrierImprovement:mean(jointBrier),topLabelCalibration:calibrationConfidence(jointTopConfidence,jointTopCorrect).ece},
     holmCorrectedPrimaryTests:corrected,
     consistency:{maxPositionMarginalError:maxMargErr,maxPairMarginalError:maxPairErr},
     rawForReproduction:{positionLogLossDifferences:posDiff,jointLogLossDifferences:jointDiff}
