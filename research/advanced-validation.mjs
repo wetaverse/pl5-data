@@ -135,3 +135,50 @@ export function fitHigherOrderIPF(constraints, {iterations=35, initial=null, tol
   });
   return {probability:p,diagnostics,maxMarginalError:Math.max(...diagnostics.map(x=>x.maxAbsoluteError))};
 }
+
+export function blendJointModels(models, weights) {
+  const names=Object.keys(models);
+  if(names.length<2||names.some(n=>!Number.isFinite(weights[n])||weights[n]<0))throw new Error("invalid model blend weights");
+  const sum=names.reduce((s,n)=>s+weights[n],0);
+  if(Math.abs(sum-1)>1e-12)throw new Error("blend weights must sum to one");
+  const out=new Float64Array(STATES);
+  for(const name of names){
+    const p=models[name];
+    if(!p||p.length!==STATES)throw new Error("each model must provide 100000 joint probabilities");
+    for(let i=0;i<STATES;i++){
+      if(!Number.isFinite(p[i])||p[i]<0)throw new Error("invalid model probability");
+      out[i]+=weights[name]*p[i];
+    }
+  }
+  return normalizeProbability(out);
+}
+
+export function ablationSummary(fullModelLoss, ablatedLosses) {
+  if(!Number.isFinite(fullModelLoss)||!ablatedLosses||!Object.keys(ablatedLosses).length)throw new Error("invalid ablation inputs");
+  return Object.fromEntries(Object.entries(ablatedLosses).map(([module,loss])=>{
+    if(!Number.isFinite(loss))throw new Error("ablation loss must be finite");
+    return [module,{fullModelLoss,ablatedModelLoss:loss,contribution:loss-fullModelLoss,helps:loss>fullModelLoss}];
+  }));
+}
+
+export function robustnessSummary(reference, scenarios) {
+  if(!Number.isFinite(reference)||reference<0||!Array.isArray(scenarios)||!scenarios.length)throw new Error("invalid robustness inputs");
+  const rows=scenarios.map(({name,loss})=>{
+    if(typeof name!=="string"||!Number.isFinite(loss)||loss<0)throw new Error("invalid robustness scenario");
+    return {name,loss,delta:loss-reference,relativeDelta:reference===0?null:(loss-reference)/reference};
+  });
+  return {referenceLoss:reference,scenarios:rows,worstAbsoluteDelta:Math.max(...rows.map(x=>Math.abs(x.delta)))};
+}
+
+export function selectByInnerValidation(candidates, folds, evaluate) {
+  if(!Array.isArray(candidates)||!candidates.length||!Array.isArray(folds)||!folds.length||typeof evaluate!=="function")throw new Error("invalid nested selection inputs");
+  const results=candidates.map(candidate=>{
+    const losses=folds.map(fold=>{
+      const value=evaluate(candidate,fold);
+      if(!Number.isFinite(value)||value<0)throw new Error("validation loss must be finite and nonnegative");
+      return value;
+    });
+    return {candidate,meanLoss:losses.reduce((a,b)=>a+b,0)/losses.length,foldLosses:losses};
+  }).sort((a,b)=>a.meanLoss-b.meanLoss);
+  return {selected:results[0].candidate,ranking:results};
+}
