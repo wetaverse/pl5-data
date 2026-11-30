@@ -162,7 +162,8 @@ function evaluateBlock(rows,start,end,blockNo){
       const fit=fitOrder(rows,t,order),name="order"+order;models[name]=fit.p;
       maxErrors[name]=Math.max(maxErrors[name],fit.maxMarginalError);
     }
-    const localIndex=t-start;\n    const w=weightsAt(logs,localIndex),mix=blend(models,w),actual=Number(rows[t].number);
+    const localIndex=t-start;
+    const w=weightsAt(logs,localIndex),mix=blend(models,w),actual=Number(rows[t].number);
     const uniformLog=Math.log(STATES),uniformBrier=1-1/STATES;
     const scores={};
     for(const name of names){
