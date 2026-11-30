@@ -10,29 +10,43 @@ function parse(s){
  return rows;
 }
 function sha(b){return crypto.createHash("sha256").update(b).digest("hex");}
+function mean(a){return a.reduce((x,y)=>x+y,0)/a.length;}
 const file=process.argv[2]||"pl5_5digit.csv",bytes=fs.readFileSync(file),rows=parse(bytes.toString("utf8"));
 assert(rows.length>=2200,"need warmup plus two 1,000-draw blocks");
 const warmup=rows.length-2000,model=new PureInteractionLogLinear();
 for(let i=0;i<warmup;i++)model.update(rows[i].number);
-const blocks=[],all=[];
+// Sequential Bayesian guard: posterior odds for interaction expert vs uniform.
+// The mixture is a proper predictive distribution and has cumulative log-loss
+// regret <= log(1/priorWeight) relative to the uniform expert.
+const priorWeight=0.01,logPriorOdds=Math.log(priorWeight/(1-priorWeight));
+let logOdds=logPriorOdds;
+const blocks=[];
 for(let b=0;b<2;b++){
- const start=warmup+b*1000,end=start+1000,improvements=[],brierImprovements=[],losses=[],diag=[];
+ const start=warmup+b*1000,end=start+1000,raw=[],guarded=[],rawBrier=[],guardedBrier=[],weights=[],rawPositive=[];
  for(let t=start;t<end;t++){
-  const scored=model.score(rows[t].number),uniformLog=Math.log(100000),uniformBrier=1-1/100000;
-  improvements.push(uniformLog-scored.logLoss);brierImprovements.push(uniformBrier-scored.brier);losses.push(scored.logLoss);
-  diag.push(scored.forecast.shrinkage);model.update(rows[t].number);
+  const actual=Number(rows[t].number),f=model.forecast(),pm=f.probabilities[actual],pu=1/100000;
+  const w=1/(1+Math.exp(-Math.max(-700,Math.min(700,logOdds))));
+  const pMix=(1-w)*pu+w*pm;
+  raw.push(Math.log(pm/pu));guarded.push(Math.log(pMix/pu));weights.push(w);rawPositive.push(pm>pu);
+  rawBrier.push(1-2*pm+f.squares-(1-pu));
+  // Mixture Brier requires full vector; compute its squared norm analytically.
+  const sumP2=(1-w)*(1-w)*pu+2*w*(1-w)*pu+w*w*f.squares;
+  const mixBrier=1-2*pMix+sumP2;
+  guardedBrier.push((1-pu)-mixBrier);
+  logOdds+=Math.log(pm/pu);
+  if(!Number.isFinite(logOdds))logOdds=logOdds>0?700:-700;
+  model.update(rows[t].number);
  }
- const mean=a=>a.reduce((x,y)=>x+y,0)/a.length;
- const result={block:b+1,startPeriod:rows[start].period,endPeriod:rows[end-1].period,n:1000,
-  meanLogLossImprovementOverUniform:mean(improvements),meanBrierImprovementOverUniform:mean(brierImprovements),
-  meanLogLoss:mean(losses),positiveLogLossDraws:improvements.filter(x=>x>0).length,
-  shrinkageAtBlockEnd:diag.at(-1)};
- blocks.push(result);all.push(...improvements);
+ blocks.push({block:b+1,startPeriod:rows[start].period,endPeriod:rows[end-1].period,n:1000,
+  rawPureInteraction:{meanLogLossImprovementOverUniform:mean(raw),meanBrierImprovementOverUniform:mean(rawBrier),positiveDraws:rawPositive.filter(Boolean).length},
+  prequentialBayesianGuard:{meanLogLossImprovementOverUniform:mean(guarded),meanBrierImprovementOverUniform:mean(guardedBrier),
+    minExpertWeight:Math.min(...weights),maxExpertWeight:Math.max(...weights),finalExpertWeight:1/(1+Math.exp(-Math.max(-700,Math.min(700,logOdds))))}});
 }
-const report={protocol:"pl5-hierarchical-pure-interaction-loglinear-v1",
+const report={protocol:"pl5-hierarchical-pure-interaction-loglinear-v2-bayesian-guard",
  provenance:{dataFile:file,dataSha256:sha(bytes),sourceSha256:sha(fs.readFileSync(new URL("./pure-interaction-loglinear.mjs",import.meta.url))),evaluatorSha256:sha(fs.readFileSync(new URL(import.meta.url))),node:process.version},
  data:{rows:rows.length,warmup,firstPeriod:rows[0].period,lastPeriod:rows.at(-1).period},
- model:{type:"hierarchical log-linear; each subset log-marginal is projected by centering on every included axis to isolate its pure interaction; orders 1-5; Dirichlet smoothing alpha/cell=30; order-specific shrinkage tau=[100,500,2500,12000,60000]",fullJointStates:100000,forecastRule:"strict prequential: score current draw before updating counts"},
- blocks,decision:{accepted:false,reason:"Exploratory retrospective evaluation only. The complete historical candidate registry, multiplicity-adjusted inferential test, independent full forecast reproduction and untouched prospective confirmation remain required."}};
+ model:{type:"hierarchical log-linear pure interactions; subset log-marginal centered along each included axis; orders 1-5; Dirichlet smoothing alpha/cell=30; order shrinkage tau=[100,500,2500,12000,60000]",fullJointStates:100000,
+  guard:"prequential Bayesian mixture with uniform expert; initial interaction prior 1%; posterior weight updated only after observing each outcome; cumulative log-loss regret bound log(100)=4.6052 nats against uniform"},
+ blocks,decision:{accepted:false,reason:"Retrospective diagnostic only. Raw interaction expert failed both blocks in v1; guarded mixture must still pass the registered multiplicity-adjusted tests, independent full-vector reproduction and prospective confirmation. Bayesian guarding protects cumulative loss against uniform but does not establish a predictive edge."}};
 fs.writeFileSync("research/pure-interaction-evaluation.json",JSON.stringify(report,null,2)+"\n");
 console.log(JSON.stringify({blocks,decision:report.decision,report:"research/pure-interaction-evaluation.json"},null,2));
