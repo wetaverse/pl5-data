@@ -46,6 +46,7 @@ const report={protocol:"pl5-hierarchical-pure-interaction-loglinear-v2-bayesian-
  data:{rows:rows.length,warmup,firstPeriod:rows[0].period,lastPeriod:rows.at(-1).period},
  model:{type:"hierarchical log-linear pure interactions; subset log-marginal centered along each included axis; orders 1-5; Dirichlet smoothing alpha/cell=30; order shrinkage tau=[100,500,2500,12000,60000]",fullJointStates:100000,
   guard:"prequential Bayesian mixture with uniform expert; initial interaction prior 1%; posterior weight updated only after observing each outcome; cumulative log-loss regret bound log(100)=4.6052 nats against uniform"},
+ scoring:{logLossImprovement:"uniform log loss minus model log loss; positive is better",brierImprovement:"uniform multiclass Brier minus model multiclass Brier; positive is better"},
  blocks,decision:{accepted:false,reason:"Retrospective diagnostic only. Raw interaction expert failed both blocks in v1; guarded mixture must still pass the registered multiplicity-adjusted tests, independent full-vector reproduction and prospective confirmation. Bayesian guarding protects cumulative loss against uniform but does not establish a predictive edge."}};
 fs.writeFileSync("research/pure-interaction-evaluation.json",JSON.stringify(report,null,2)+"\n");
 console.log(JSON.stringify({blocks,decision:report.decision,report:"research/pure-interaction-evaluation.json"},null,2));
