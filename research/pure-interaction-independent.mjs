@@ -19,7 +19,7 @@ export function independentPureInteractionForecast(outcomes,{alpha=30,tau=[0,100
         const d=Math.floor(ix/stride)%10,bucket=ix-d*stride;
         sum[bucket]+=effect[ix];
       }
-      for(let ix=0;ix<size;ix++)if(ix%stride===0)mean[ix]=sum[ix]/10;
+      for(let ix=0;ix<size;ix++)if(Math.floor(ix/stride)%10===0)mean[ix]=sum[ix]/10;
       for(let ix=0;ix<size;ix++){
         const d=Math.floor(ix/stride)%10,bucket=ix-d*stride;
         effect[ix]-=mean[bucket];
