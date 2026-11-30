@@ -321,3 +321,12 @@ export function fitHigherOrderIPFLog(constraints, {iterations=35, initial=null, 
   const normalized=normalizeProbability(probability);
   return {probability:normalized,iterations,converged:trace.at(-1)<=tolerance,maxMarginalError:trace.at(-1),maxMarginalErrorByIteration:trace,underflowCells};
 }
+
+/** Strict prequential wrapper: the forecast at index t can only use losses [0,t). */
+export function dynamicWeightsAt(lossHistory, forecastIndex, options={}) {
+  if(!Number.isInteger(forecastIndex)||forecastIndex<0)throw new Error("forecast index must be a nonnegative integer");
+  const names=Object.keys(lossHistory);
+  if(!names.length||names.some(name=>lossHistory[name].length<forecastIndex))throw new Error("loss history must contain only aligned observations before forecast index");
+  const past=Object.fromEntries(names.map(name=>[name,lossHistory[name].slice(0,forecastIndex)]));
+  return dynamicWeights(past,options);
+}
