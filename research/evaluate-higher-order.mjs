@@ -155,7 +155,7 @@ function holm(tests){
   return sorted.sort((a,b)=>a.index-b.index).map(({index,...x})=>x);
 }
 function evaluateBlock(rows,start,end,blockNo){
-  const names=["order2","order3","order4","order5"],logs=Object.fromEntries(names.map(n=>[n,[]]));
+  const names=["order2","order3","order4","order5"],expertNames=[...names,"uniform"],logs=Object.fromEntries(expertNames.map(n=>[n,[]]));
   const diffs=Object.fromEntries([...names,"dynamic"].map(n=>[n,{log:[],brier:[]}]));
   const ensembleVsBest={log:[],brier:[]},dynamicLosses=[],maxErrors=Object.fromEntries(names.map(n=>[n,0]));
   let exact=Object.fromEntries([...names,"dynamic"].map(n=>[n,0]));
@@ -166,9 +166,10 @@ function evaluateBlock(rows,start,end,blockNo){
       maxErrors[name]=Math.max(maxErrors[name],fit.maxMarginalError);
     }
     const localIndex=t-start;
-    const w=weightsAt(logs,localIndex),mix=blend(models,w),actual=Number(rows[t].number);
     const uniformLog=Math.log(STATES),uniformBrier=1-1/STATES;
-    const scores={};
+    models.uniform=new Float64Array(STATES);models.uniform.fill(1/STATES);
+    const w=weightsAt(logs,localIndex),mix=blend(models,w),actual=Number(rows[t].number);
+    const scores={uniform:{logLoss:uniformLog,brier:uniformBrier}};
     for(const name of names){
       scores[name]=jointScore(models[name],actual);
       diffs[name].log.push(uniformLog-scores[name].logLoss);
@@ -177,6 +178,7 @@ function evaluateBlock(rows,start,end,blockNo){
       let top=0;for(let s=1;s<STATES;s++)if(models[name][s]>models[name][top])top=s;
       if(top===actual)exact[name]++;
     }
+    logs.uniform.push(uniformLog);
     const dyn=jointScore(mix,actual);dynamicLosses.push(dyn.logLoss);diffs.dynamic.log.push(uniformLog-dyn.logLoss);diffs.dynamic.brier.push(uniformBrier-dyn.brier);
     let dynTop=0;for(let s=1;s<STATES;s++)if(mix[s]>mix[dynTop])dynTop=s;if(dynTop===actual)exact.dynamic++;
     const bestPrior=bestSingle(logs,localIndex);
@@ -199,16 +201,16 @@ function evaluateBlock(rows,start,end,blockNo){
   for(let from=0;from<dynamicLosses.length;from+=WINDOW){
     const to=Math.min(dynamicLosses.length,from+WINDOW);
     let mixLoss=0;for(let i=from;i<to;i++)mixLoss+=dynamicLosses[i];
-    const componentLosses=names.map(name=>{let sum=0;for(let i=from;i<to;i++)sum+=logs[name][i];return sum;});
+    const componentLosses=expertNames.map(name=>{let sum=0;for(let i=from;i<to;i++)sum+=logs[name][i];return sum;});
     epochRegrets.push({from,to,mixtureMinusBestFixed:mixLoss-Math.min(...componentLosses),bound:Math.log(names.length)});
   }
   const maxEpochRegret=Math.max(...epochRegrets.map(x=>x.mixtureMinusBestFixed));
-  return {startPeriod:rows[start].period,endPeriod:rows[end-1].period,n:end-start,exactFiveDigitHits:exact,maxMarginalError:maxErrors,tests,means:Object.fromEntries([...names,"dynamic"].map(name=>[name,{logLossImprovement:diffs[name].log.reduce((a,b)=>a+b,0)/(end-start),brierImprovement:diffs[name].brier.reduce((a,b)=>a+b,0)/(end-start)}])),dynamicVsBestSingle:{logLossImprovement:ensembleVsBest.log.reduce((a,b)=>a+b,0)/(end-start),brierImprovement:ensembleVsBest.brier.reduce((a,b)=>a+b,0)/(end-start)},fixedShareRegret:{epochs:epochRegrets,maxEpochRegret,logKBound:Math.log(names.length),satisfied:epochRegrets.every(x=>x.mixtureMinusBestFixed<=x.bound+1e-9)},rawDifferences:diffs,rawDynamicVsBestSingle:ensembleVsBest};
+  return {startPeriod:rows[start].period,endPeriod:rows[end-1].period,n:end-start,exactFiveDigitHits:exact,maxMarginalError:maxErrors,tests,means:Object.fromEntries([...names,"dynamic"].map(name=>[name,{logLossImprovement:diffs[name].log.reduce((a,b)=>a+b,0)/(end-start),brierImprovement:diffs[name].brier.reduce((a,b)=>a+b,0)/(end-start)}])),dynamicVsBestSingle:{logLossImprovement:ensembleVsBest.log.reduce((a,b)=>a+b,0)/(end-start),brierImprovement:ensembleVsBest.brier.reduce((a,b)=>a+b,0)/(end-start)},fixedShareRegret:{epochs:epochRegrets,maxEpochRegret,logKBound:Math.log(expertNames.length),satisfied:epochRegrets.every(x=>x.mixtureMinusBestFixed<=x.bound+1e-9)},rawDifferences:diffs,rawDynamicVsBestSingle:ensembleVsBest};
 }
 function selfTest(){
   assert(combinations(2).length===10&&combinations(3).length===10&&combinations(4).length===5&&combinations(5).length===1,"interaction family cardinality mismatch");
-  const fake={order2:[.2,.3],order3:[.4,.2],order4:[.1,.1],order5:[.5,.3]};
-  const a=weightsAt(fake,2);fake.order2.push(999);fake.order3.push(0);fake.order4.push(999);fake.order5.push(0);
+  const fake={order2:[.2,.3],order3:[.4,.2],order4:[.1,.1],order5:[.5,.3],uniform:[Math.log(STATES),Math.log(STATES)]};
+  const a=weightsAt(fake,2);fake.order2.push(999);fake.order3.push(0);fake.order4.push(999);fake.order5.push(0);fake.uniform.push(0);
   const b=weightsAt(fake,2);assert(JSON.stringify(a)===JSON.stringify(b),"future losses leaked into ensemble weights");
   const sum=Object.values(a).reduce((x,y)=>x+y,0);assert(Math.abs(sum-1)<1e-12,"weights do not sum to one");
   const rows=Array.from({length:300},(_,i)=>({digits:[Math.floor(i/100)%10,Math.floor(i/10)%10,i%10,(i*7)%10,(i*3)%10]}));
@@ -243,7 +245,7 @@ const report={
   order4:{constraints:5,iterations:`up to ${MODEL_MAX_SWEEPS}; stop at max marginal error <= ${CONVERGENCE_TOL}`,alpha:ALPHA},
   order5:{constraints:1,iterations:0,alpha:ALPHA,note:"direct smoothed five-way joint target; equivalent to one full-order constraint"}
  },
- ensemble:{method:"fixed-share Bayesian/exponential-weights mixture on joint log-loss",window:WINDOW,prior:"equal weights at each 200-forecast epoch",cutoff:"strictly before current forecast; current outcome appended only after scoring",guarantee:"within each epoch cumulative mixture log-loss is at most log(4) above the best fixed component in that epoch"},
+ ensemble:{method:"fixed-share Bayesian/exponential-weights mixture on joint log-loss",window:WINDOW,prior:"equal weights at each 200-forecast epoch",components:[...names,"uniform"],cutoff:"strictly before current forecast; current outcome appended only after scoring",guarantee:"within each epoch cumulative mixture log-loss is at most log(5) above the best fixed component, including uniform, in that epoch"},
  evaluation:{method:"same strict expanding-window forecasts for all four models, ensemble and uniform baseline",blocks},
  multipleTesting:{method:"Holm across 24 tests: four orders plus dynamic versus uniform, log-loss and Brier, plus dynamic versus past-selected best single model, log-loss and Brier, in each block",tests:all.length,allTestsPass:testsPass},
  gates:{
