@@ -71,13 +71,13 @@ test("ledger rejects a non-increasing period chain",t=>{
   assert.throws(()=>appendFrozenForecast({...f,period:"2026002",drawAt:new Date(Date.now()+7200000).toISOString()}),/must follow the existing ledger/);
 });
 
-test("ledger verifier rejects reversed chronology even if each entry is individually hash-valid",t=>{
+test("ledger verifier rejects reversed chronology even if the second entry hash is valid",t=>{
   const f=fixture(t);
-  const one=appendFrozenForecast({...f,period:"2026002",drawAt:new Date(Date.now()+3600000).toISOString()});
+  appendFrozenForecast({...f,period:"2026002",drawAt:new Date(Date.now()+3600000).toISOString()});
   const original=JSON.parse(fs.readFileSync(f.ledgerPath,"utf8"));
-  const body={...original,period:"2026003",previousEntryHash:"GENESIS"};
+  const body={...original,period:"2026001",frozenAt:new Date(Date.now()+1000).toISOString(),drawAt:new Date(Date.now()+7200000).toISOString(),previousEntryHash:original.entryHash};
   delete body.entryHash;
   const hash=crypto.createHash("sha256").update(JSON.stringify(body)).digest("hex");
   const reversed={...body,entryHash:hash};
-  assert.throws(()=>verifyLedgerText(JSON.stringify(original)+"\\n"+JSON.stringify(reversed)+"\\n"),/broken ledger chain|non-increasing/);
+  assert.throws(()=>verifyLedgerText(JSON.stringify(original)+"\n"+JSON.stringify(reversed)+"\n"),/non-increasing forecast period/);
 });
