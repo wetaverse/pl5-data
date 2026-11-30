@@ -169,3 +169,18 @@ test("calibration rejects non-binary labels and dynamic weights reject invalid h
   assert.throws(()=>dynamicWeights({a:[.2,NaN],b:[.3,.4]},{minObservations:10}));
   assert.throws(()=>dynamicWeights({a:[.2],b:[.3]},{window:1.5}));
 });
+
+
+test("independent reference cross-check covers all ten pair constraints",()=>{
+  const source=new Float64Array(STATES);
+  for(let s=0;s<STATES;s++)source[s]=1+(s%251)/251;
+  const q=normalizeProbability(source);
+  const pairs=[];
+  for(let i=0;i<5;i++)for(let j=i+1;j<5;j++)pairs.push([i,j]);
+  const constraints=pairs.map(positions=>({positions,target:referenceJointMarginal(Array.from(q),positions)}));
+  const production=fitHigherOrderIPF(constraints,{iterations:1}).probability;
+  const independent=referenceFitIPF(constraints,{iterations:1});
+  let max=0;
+  for(let s=0;s<STATES;s++)max=Math.max(max,Math.abs(production[s]-independent[s]));
+  assert.ok(max<5e-14,"all-pair independent reference mismatch: "+max);
+});
