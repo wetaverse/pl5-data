@@ -19,7 +19,7 @@ function distributions(rows,t,pos){
  const g=new Float64Array(10);for(let d=0;d<10;d++)g[d]=(global[d]+PRIOR)/(t+10*PRIOR);
  const c1=Array.from({length:10},()=>new Float64Array(10));
  const c2=Array.from({length:100},()=>new Float64Array(10));
- for(let i=2;i<t;i++){const a=rows[i-1].digits[pos],b=rows[i-2].digits[pos],y=rows[i].digits[pos];c1[a][y]++;c2[b*10+a][y]++;}
+ for(let i=1;i<t;i++){const a=rows[i-1].digits[pos],y=rows[i].digits[pos];c1[a][y]++;}\n for(let i=2;i<t;i++){const a=rows[i-1].digits[pos],b=rows[i-2].digits[pos],y=rows[i].digits[pos];c2[b*10+a][y]++;}
  const lag1=new Float64Array(10),lag2=new Float64Array(10);
  const prev=rows[t-1].digits[pos],prev2=rows[t-2].digits[pos];
  const d1=c1[prev],d2=c2[prev2*10+prev];
