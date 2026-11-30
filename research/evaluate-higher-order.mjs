@@ -234,7 +234,9 @@ const report={
   bothBlocksEveryModelBeatsUniform:all.filter(x=>x.name.includes("vs_uniform")).length===20&&all.filter(x=>x.name.includes("vs_uniform")).every(x=>x.holm_p<.05&&x.ciLowerAboveZero),
   dynamicBeatsPrequentialBestSingleInBothBlocks:dynamicBeatsBest,
   all24HolmTestsPass:testsPass,
-  independentFullReproduction:false,
+  allModelMarginalsConverged:blocks.every(x=>Object.values(x.maxMarginalError).every(e=>e<=CONVERGENCE_TOL)),
+  completeHistoricalCandidateRegistry:false,
+  independentFullForecastReproduction:false,
   untouchedProspectiveReplication:false
  },
  decision:{accepted:false,reason:"Independent full reproduction and untouched prospective replication are not yet completed. No model is promoted based on retrospective performance alone."}
