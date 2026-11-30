@@ -247,8 +247,10 @@ export function runNestedChronologicalSelection(candidates, split, evaluate) {
     if(fold.trainStart!==0||fold.trainEnd<=fold.trainStart||fold.trainEnd>fold.validationStart||fold.validationStart>=fold.validationEnd)throw new Error("chronology violation in "+name+" fold");
   };
   split.inner.forEach((fold,i)=>validFold(fold,"inner "+i));
-  validFold(split.outer,"outer");
-  if(split.inner.some(f=>f.validationEnd>split.outer.testStart)||split.outer.trainEnd!==split.outer.testStart||split.outer.testEnd<=split.outer.testStart)throw new Error("inner or outer split leaks across the outer test boundary");
+  const outer=split.outer;
+  for(const key of ["trainStart","trainEnd","testStart","testEnd"])if(!Number.isInteger(outer[key])||outer[key]<0)throw new Error("invalid outer fold boundary");
+  if(outer.trainStart!==0||outer.trainEnd!==outer.testStart||outer.testEnd<=outer.testStart)throw new Error("chronology violation in outer fold");
+  if(split.inner.some(f=>f.validationEnd>outer.testStart))throw new Error("inner or outer split leaks across the outer test boundary");
   const seen=new Set();
   for(const candidate of candidates){
     const key=JSON.stringify(candidate);
