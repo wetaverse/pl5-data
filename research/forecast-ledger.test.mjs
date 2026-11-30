@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import crypto from "node:crypto";
 import {appendFrozenForecast,verifyLedgerText,validateForecastArtifact} from "./forecast-ledger.mjs";
 
 function fixture(t) {
@@ -55,4 +56,28 @@ test("forecast validator rejects malformed vectors and invalid mass",()=>{
   assert.throws(()=>validateForecastArtifact(Buffer.from(JSON.stringify({probabilities:bad}))),/finite and nonnegative/);
   const wrong=Array(100000).fill(2/100000);
   assert.throws(()=>validateForecastArtifact(Buffer.from(JSON.stringify({probabilities:wrong}))),/sum to one/);
+});
+
+test("ledger refuses to freeze a forecast from data that includes its own or a later draw",t=>{
+  const f=fixture(t);
+  fs.writeFileSync(f.dataPath,"period,date,winningNumber\\n2026002,2026-01-02,01234\\n");
+  assert.throws(()=>appendFrozenForecast({...f,period:"2026002",drawAt:new Date(Date.now()+3600000).toISOString()}),/strictly before the forecast period/);
+  assert.equal(fs.existsSync(f.ledgerPath),false);
+});
+
+test("ledger rejects a non-increasing period chain",t=>{
+  const f=fixture(t);
+  appendFrozenForecast({...f,period:"2026003",drawAt:new Date(Date.now()+3600000).toISOString()});
+  assert.throws(()=>appendFrozenForecast({...f,period:"2026002",drawAt:new Date(Date.now()+7200000).toISOString()}),/must follow the existing ledger/);
+});
+
+test("ledger verifier rejects reversed chronology even if each entry is individually hash-valid",t=>{
+  const f=fixture(t);
+  const one=appendFrozenForecast({...f,period:"2026002",drawAt:new Date(Date.now()+3600000).toISOString()});
+  const original=JSON.parse(fs.readFileSync(f.ledgerPath,"utf8"));
+  const body={...original,period:"2026003",previousEntryHash:"GENESIS"};
+  delete body.entryHash;
+  const hash=crypto.createHash("sha256").update(JSON.stringify(body)).digest("hex");
+  const reversed={...body,entryHash:hash};
+  assert.throws(()=>verifyLedgerText(JSON.stringify(original)+"\\n"+JSON.stringify(reversed)+"\\n"),/broken ledger chain|non-increasing/);
 });
