@@ -53,6 +53,8 @@ function buildTargets(rows,end,order){
     const alpha=PRIOR_PER_CELL*size;
     const target=new Float64Array(size),den=end+alpha,prior=PRIOR_PER_CELL;
     for(let c=0;c<size;c++)target[c]=(counts[c]+prior)/den;
+    // Re-normalize the finite-precision Dirichlet vector, especially at order five (100,000 cells).
+    normalize(target);
     return target;
   });
 }
@@ -68,10 +70,10 @@ function normalize(p){
 function fitOrder(rows,end,order,initialP=null){
   const specs=FAMILIES[order],targets=buildTargets(rows,end,order);
   for(let k=0;k<targets.length;k++){
-    let total=0;
+    let total=0,comp=0;
     for(const x of targets[k]){
       assert(Number.isFinite(x)&&x>0,"invalid target marginal for order "+order);
-      total+=x;
+      const y=x-comp,t=total+y;comp=(t-total)-y;total=t;
     }
     assert(Math.abs(total-1)<=1e-12,"target marginal is not normalized for order "+order);
   }
