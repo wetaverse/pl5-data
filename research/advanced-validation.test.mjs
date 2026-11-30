@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {normalizeProbability,marginal,referenceMarginal,equalMassCalibration,dynamicWeights,nestedChronologicalFolds,fitHigherOrderIPF,blendJointModels,ablationSummary,robustnessSummary,selectByInnerValidation,shrinkJointTowardUniform,independentJointFromMarginals,multiclassCalibration,categoricalScores,jointScores,fitHigherOrderIPFLog,dynamicWeightsAt,smoothedInteractionTarget,buildInteractionConstraints,runNestedChronologicalSelection,STATES} from "./advanced-validation.mjs";
+import {normalizeProbability,marginal,referenceMarginal,equalMassCalibration,dynamicWeights,nestedChronologicalFolds,fitHigherOrderIPF,blendJointModels,ablationSummary,robustnessSummary,selectByInnerValidation,shrinkJointTowardUniform,independentJointFromMarginals,multiclassCalibration,categoricalScores,jointScores,fitHigherOrderIPFLog,dynamicWeightsAt,smoothedInteractionTarget,buildInteractionConstraints,runNestedChronologicalSelection,prequentialBlendAtForecast,STATES} from "./advanced-validation.mjs";
 
 test("normalization rejects zero, negative, NaN and infinite mass",()=>{
   assert.throws(()=>normalizeProbability(new Float64Array(STATES)));
@@ -241,4 +241,26 @@ test("nested selector rejects duplicated candidates and outer leakage",()=>{
   assert.throws(()=>runNestedChronologicalSelection([{a:1},{a:1}],split,()=>.2));
   const bad={...split,inner:[{trainStart:0,trainEnd:10,validationStart:10,validationEnd:21}]};
   assert.throws(()=>runNestedChronologicalSelection([{a:1}],bad,()=>.2));
+});
+
+
+test("prequential ensemble uses only losses strictly before forecast index",()=>{
+  const a=new Float64Array(STATES),b=new Float64Array(STATES);
+  a.fill(1/STATES);b.fill(1/STATES);a[0]=2/STATES;b[1]=2/STATES;
+  const normalize=x=>{const s=x.reduce((u,v)=>u+v,0);for(let i=0;i<x.length;i++)x[i]/=s;};
+  normalize(a);normalize(b);
+  const losses={a:[.2,.3,.1],b:[.4,.2,.5]};
+  const early=prequentialBlendAtForecast({a,b},losses,2,{minObservations:1,window:10,temperature:.1,priorStrength:0,floor:0});
+  const altered={a:[.2,.3,1000],b:[.4,.2,0]};
+  const same=prequentialBlendAtForecast({a,b},altered,2,{minObservations:1,window:10,temperature:.1,priorStrength:0,floor:0});
+  assert.deepEqual(early.weights,same.weights);
+  assert.equal(early.historyObservationsUsed,2);
+  assert.equal(early.weightCutoffExclusive,2);
+  assert.ok(Math.abs(early.joint.reduce((s,x)=>s+x,0)-1)<1e-10);
+});
+
+test("prequential ensemble rejects mismatched model registries and future-short histories",()=>{
+  const p=new Float64Array(STATES);p.fill(1/STATES);
+  assert.throws(()=>prequentialBlendAtForecast({a:p,b:p},{a:[.2],c:[.3]},1));
+  assert.throws(()=>prequentialBlendAtForecast({a:p,b:p},{a:[],b:[]},1));
 });
