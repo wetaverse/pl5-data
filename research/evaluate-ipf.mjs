@@ -112,7 +112,7 @@ function holm(items){
   return sorted.sort((a,b)=>a.idx-b.idx).map(({idx,...x})=>x);
 }
 function score(rows,start,end){
-  const n=end-start, posDiff=Array.from({length:5},()=>[]), posBrier=Array.from({length:5},()=>[]), jointDiff=[],jointBrier=[],posPred=Array.from({length:5},()=>[]),posTruth=Array.from({length:5},()=>[]),jointPred=[],jointTruth=[];
+  const n=end-start, posDiff=Array.from({length:5},()=>[]), posBrier=Array.from({length:5},()=>[]), posHits=Array.from({length:5},()=>0), jointDiff=[],jointBrier=[],posPred=Array.from({length:5},()=>[]),posTruth=Array.from({length:5},()=>[]),jointPred=[],jointTruth=[];
   let exactHits=0, maxMargErr=0,maxPairErr=0;
   const jointTopConfidence=[],jointTopCorrect=[];
   for(let t=start;t<end;t++){
@@ -127,7 +127,7 @@ function score(rows,start,end){
     maxMargErr=Math.max(maxMargErr,f.maxPositionMarginalError);maxPairErr=Math.max(maxPairErr,f.maxPairMarginalError);
     for(let i=0;i<5;i++){
       const q=f.marg[i],loss=-Math.log(Math.max(q[d[i]],Number.MIN_VALUE)),br=brier10(q,d[i]);
-      posDiff[i].push(Math.log(10)-loss);posBrier[i].push(.9-br);posPred[i].push(Array.from(q));posTruth[i].push(d[i]);
+      posDiff[i].push(Math.log(10)-loss);posBrier[i].push(.9-br);if(q.indexOf(Math.max(...q))===d[i])posHits[i]++;posPred[i].push(Array.from(q));posTruth[i].push(d[i]);
     }
   }
   const tests=[];
@@ -138,8 +138,8 @@ function score(rows,start,end){
   return {
     n,startPeriod:rows[start].period,endPeriod:rows[end-1].period,
     exactFiveDigitHits:exactHits,
-    position:posDiff.map((a,i)=>({position:i+1,meanLogLossImprovement:mean(a),meanBrierImprovement:mean(posBrier[i]),topLabelCalibration:calibration(posPred[i],posTruth[i]).ece})),
-    joint:{meanLogLossImprovement:mean(jointDiff),meanBrierImprovement:mean(jointBrier),topLabelCalibration:calibrationConfidence(jointTopConfidence,jointTopCorrect).ece},
+    position:posDiff.map((a,i)=>({position:i+1,meanLogLossImprovement:mean(a),logLossImprovementCI95:bootstrap(a).ci95,meanBrierImprovement:mean(posBrier[i]),brierImprovementCI95:bootstrap(posBrier[i]).ci95,topDigitHitRate:posHits[i]/n,topLabelCalibration:calibration(posPred[i],posTruth[i]).ece})),
+    joint:{meanLogLossImprovement:mean(jointDiff),logLossImprovementCI95:bootstrap(jointDiff).ci95,meanBrierImprovement:mean(jointBrier),brierImprovementCI95:bootstrap(jointBrier).ci95,topLabelCalibration:calibrationConfidence(jointTopConfidence,jointTopCorrect).ece},
     holmCorrectedPrimaryTests:corrected,
     consistency:{maxPositionMarginalError:maxMargErr,maxPairMarginalError:maxPairErr},
     rawForReproduction:{positionLogLossDifferences:posDiff,jointLogLossDifferences:jointDiff}
