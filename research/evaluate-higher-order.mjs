@@ -175,8 +175,7 @@ function evaluateBlock(rows,start,end,blockNo){
     }
     const dyn=jointScore(mix,actual);diffs.dynamic.log.push(uniformLog-dyn.logLoss);diffs.dynamic.brier.push(uniformBrier-dyn.brier);
     let dynTop=0;for(let s=1;s<STATES;s++)if(mix[s]>mix[dynTop])dynTop=s;if(dynTop===actual)exact.dynamic++;
-    const best=bestSingle(logs,t); // logs includes current loss; use prior only below
-    const bestPrior=bestSingle(Object.fromEntries(names.map(n=>[n,logs[n].slice(0,-1)])),t);
+    const bestPrior=bestSingle(logs,localIndex);
     const bestScore=scores[bestPrior];
     ensembleVsBest.log.push(bestScore.logLoss-dyn.logLoss);
     ensembleVsBest.brier.push(bestScore.brier-dyn.brier);
