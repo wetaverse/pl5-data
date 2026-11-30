@@ -62,7 +62,7 @@ for(let bi=0;bi<source.evaluation.blocks.length;bi++){
   }
 }
 const corrected=holm(tests);
-const uniformLog=Math.log(100000),logK=Math.log(4);
+const uniformLog=Math.log(100000),logK=Math.log(5);
 const independentlyCheckedRegret=source.evaluation.blocks.map(block=>{
   const dynamic=block.rawDifferences.dynamic.log.map(x=>uniformLog-x);
   const components=["order2","order3","order4","order5"].map(name=>block.rawDifferences[name].log.map(x=>uniformLog-x));
@@ -71,6 +71,7 @@ const independentlyCheckedRegret=source.evaluation.blocks.map(block=>{
     const to=Math.min(dynamic.length,from+200);
     let mix=0;for(let i=from;i<to;i++)mix+=dynamic[i];
     const modelTotals=components.map(values=>{let sum=0;for(let i=from;i<to;i++)sum+=values[i];return sum;});
+    modelTotals.push((to-from)*uniformLog);
     epochs.push({from,to,regret:mix-Math.min(...modelTotals)});
   }
   return {epochs,logKBound:logK,satisfied:epochs.every(x=>x.regret<=logK+1e-8)};
