@@ -20,27 +20,27 @@ test("prospective ledger freezes a valid 100,000-state forecast and verifies its
   const f=fixture(t);
   const result=appendFrozenForecast({...f,period:"2026002",drawAt:"2026-01-02T12:00:00.000Z",frozenAt:"2026-01-02T11:59:00.000Z"});
   assert.equal(result.entries,1);
-  assert.equal(verifyLedgerText(fs.readFileSync(f.ledgerPath,"utf8")).valid,true);
+  assert.equal(verifyLedgerText(fs.readFileSync(f.ledgerPathPath,"utf8")).valid,true);
 });
 
 test("ledger rejects a forecast frozen at or after draw time",t=>{
   const f=fixture(t);
   assert.throws(()=>appendFrozenForecast({...f,period:"2026002",drawAt:"2026-01-02T12:00:00.000Z",frozenAt:"2026-01-02T12:00:00.000Z"}),/strictly before/);
-  assert.equal(fs.existsSync(f.ledger),false);
+  assert.equal(fs.existsSync(f.ledgerPath),false);
 });
 
 test("ledger rejects duplicate periods and does not overwrite a frozen record",t=>{
   const f=fixture(t),args={...f,period:"2026002",drawAt:"2026-01-02T12:00:00.000Z",frozenAt:"2026-01-02T11:59:00.000Z"};
   appendFrozenForecast(args);
-  const before=fs.readFileSync(f.ledger,"utf8");
+  const before=fs.readFileSync(f.ledgerPath,"utf8");
   assert.throws(()=>appendFrozenForecast(args),/already frozen/);
-  assert.equal(fs.readFileSync(f.ledger,"utf8"),before);
+  assert.equal(fs.readFileSync(f.ledgerPath,"utf8"),before);
 });
 
 test("ledger detects record tampering and broken chain links",t=>{
   const f=fixture(t);
   appendFrozenForecast({...f,period:"2026002",drawAt:"2026-01-02T12:00:00.000Z",frozenAt:"2026-01-02T11:59:00.000Z"});
-  const original=fs.readFileSync(f.ledger,"utf8"),entry=JSON.parse(original);
+  const original=fs.readFileSync(f.ledgerPath,"utf8"),entry=JSON.parse(original);
   entry.period="2026003";
   assert.throws(()=>verifyLedgerText(JSON.stringify(entry)+"\n"),/entry hash mismatch/);
 });
