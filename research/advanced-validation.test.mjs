@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {normalizeProbability,marginal,referenceMarginal,equalMassCalibration,dynamicWeights,nestedChronologicalFolds,fitHigherOrderIPF,blendJointModels,ablationSummary,robustnessSummary,selectByInnerValidation,shrinkJointTowardUniform,independentJointFromMarginals,multiclassCalibration,categoricalScores,jointScores,fitHigherOrderIPFLog,dynamicWeightsAt,smoothedInteractionTarget,STATES} from "./advanced-validation.mjs";
+import {normalizeProbability,marginal,referenceMarginal,equalMassCalibration,dynamicWeights,nestedChronologicalFolds,fitHigherOrderIPF,blendJointModels,ablationSummary,robustnessSummary,selectByInnerValidation,shrinkJointTowardUniform,independentJointFromMarginals,multiclassCalibration,categoricalScores,jointScores,fitHigherOrderIPFLog,dynamicWeightsAt,smoothedInteractionTarget,buildInteractionConstraints,STATES} from "./advanced-validation.mjs";
 
 test("normalization rejects zero, negative, NaN and infinite mass",()=>{
   assert.throws(()=>normalizeProbability(new Float64Array(STATES)));
@@ -198,4 +198,20 @@ test("higher-order target builder preserves ordered digits and Dirichlet smoothi
   assert.throws(()=>smoothedInteractionTarget(rows,[0,0],300));
   assert.throws(()=>smoothedInteractionTarget([[0,1,2,3,10]],[0,1],300));
   assert.throws(()=>smoothedInteractionTarget(rows,[0,1],0));
+});
+
+
+test("interaction-family builder enumerates all subsets deterministically through order five",()=>{
+  const rows=[[0,1,2,3,4],[9,8,7,6,5],[1,2,3,4,5]];
+  const pair=buildInteractionConstraints(rows,{minOrder:2,maxOrder:2});
+  const throughThree=buildInteractionConstraints(rows,{minOrder:2,maxOrder:3});
+  const throughFive=buildInteractionConstraints(rows,{minOrder:2,maxOrder:5});
+  assert.equal(pair.length,10);
+  assert.equal(throughThree.length,20);
+  assert.equal(throughFive.length,26);
+  assert.deepEqual(throughFive.map(x=>x.positions),buildInteractionConstraints(rows,{minOrder:2,maxOrder:5}).map(x=>x.positions));
+  assert.deepEqual(throughFive.at(-1).positions,[0,1,2,3,4]);
+  assert.equal(throughFive.at(-1).target.length,100000);
+  assert.throws(()=>buildInteractionConstraints(rows,{minOrder:1,maxOrder:3}));
+  assert.throws(()=>buildInteractionConstraints(rows,{minOrder:4,maxOrder:3}));
 });
