@@ -103,6 +103,26 @@ export function nestedChronologicalFolds(length, {outerTestSize=200, innerFolds=
   return {inner,outer:{trainStart:0,trainEnd:outerStart,testStart:outerStart,testEnd:length}};
 }
 
+/**
+ * Build a symmetric-Dirichlet-smoothed empirical target for any 2- to 5-way
+ * ordered-position interaction. Exploratory candidate generator only.
+ */
+export function smoothedInteractionTarget(digitRows, positions, alpha=3000) {
+  if(!Array.isArray(digitRows)||!digitRows.length)throw new Error("nonempty digit history required");
+  if(!Array.isArray(positions)||positions.length<2||positions.length>5||new Set(positions).size!==positions.length||positions.some(x=>!Number.isInteger(x)||x<0||x>=5))throw new Error("invalid interaction positions");
+  if(!Number.isFinite(alpha)||alpha<=0)throw new Error("alpha must be positive and finite");
+  const cells=10**positions.length,counts=new Float64Array(cells);
+  for(const row of digitRows){
+    if(!row||row.length!==5||Array.from(row).some(x=>!Number.isInteger(x)||x<0||x>9))throw new Error("each historical row must contain five digits");
+    let cell=0;for(const pos of positions)cell=cell*10+row[pos];
+    counts[cell]++;
+  }
+  const denominator=digitRows.length+alpha,prior=alpha/cells;
+  const target=new Float64Array(cells);
+  for(let i=0;i<cells;i++)target[i]=(counts[i]+prior)/denominator;
+  return target;
+}
+
 export function fitHigherOrderIPF(constraints, {iterations=35, initial=null, tolerance=1e-12}={}) {
   if(!Array.isArray(constraints)||!constraints.length||!Number.isInteger(iterations)||iterations<1) throw new Error("invalid higher-order IPF configuration");
   const prepared=constraints.map(({positions,target})=>{
