@@ -13,20 +13,25 @@ This file separates user-fixed constraints from choices that have not been speci
 - Expanding-history / strictly prequential fitting: prediction for draw t may use only draws strictly earlier than t.
 - Two disjoint chronological out-of-sample evaluation blocks, 1,000 draws each.
 - Report joint and five position-wise Log-loss and multiclass Brier score; calibration; block-bootstrap confidence intervals.
-- Correct six simultaneous primary tests (five positions + joint) using Holm.
+- Correct all 24 simultaneous primary tests using Holm: five positional Log-loss, five positional Brier, joint Log-loss, and joint Brier in each of two blocks.
 - Compare against the uniform 10%-per-position and uniform 1/100000 joint baselines.
 - No parameter changes, model substitutions, selective date ranges, or post-result edits during locked evaluation.
 
-## Unresolved — must be explicitly versioned before running confirmatory evaluation
+## Frozen v1 implementation choices
 
-1. The exact shrinkage target and the precise definition of alpha's contribution.
-2. Construction of each of the 10 pairwise target tables, including whether counts are raw, smoothed, or otherwise transformed.
-3. Initial joint distribution before IPF iteration 1.
-4. Exact IPF update equation, update order across the 10 pairs, and whether each update rescales or replaces a marginal.
-5. Treatment of zero cells, zero pairwise cells, numerical underflow, and normalization.
-6. Bootstrap block length, number of resamples, random seed, and confidence level.
-7. Exact calibration statistic/binning rule and the predeclared superiority test statistic.
-8. The complete candidate-model registry and the penalty/correction for any model search performed before lock.
+- Pair target for each cell: (count + alpha/100) / (N + alpha), with alpha = 3000.
+- Initial full joint distribution: uniform over 100,000 states.
+- For each of 35 sweeps, update all 10 pair constraints in fixed lexicographic position order by multiplying each state by target_pair[cell] / current_pair[cell], then normalize.
+- Position forecasts are derived only by marginalizing the fitted joint distribution.
+- Bootstrap: circular moving blocks of length 20, 2,000 resamples, fixed seed 20261130, percentile 95% intervals; the same deterministic resampling scheme is used for paired metrics.
+- Holm correction is applied jointly to 24 Log-loss and Brier primary tests across both blocks. Calibration summaries are descriptive and are not substituted for proper-score tests.
+
+## Remaining blockers
+
+1. The complete historical candidate-model registry is unavailable; therefore a complete correction for prior model/data search cannot yet be calculated.
+2. Archived retrospective blocks do not replace an untouched prospective replication.
+3. An independent reproduction of the locked 2,000-draw results is still required.
+4. Calibration methodology needs a separately versioned predeclared inferential rule before calibration can be treated as a confirmatory endpoint.
 
 These are not cosmetic details: different choices define different statistical models. Until fixed in a versioned protocol, the joint model cannot be reproduced or fairly evaluated.
 
