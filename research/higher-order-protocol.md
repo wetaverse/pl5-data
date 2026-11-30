@@ -20,13 +20,13 @@ The 20-sweep cap is a computationally locked candidate setting, not evidence tha
 
 ## Dynamic ensemble and comparator
 
-The dynamic ensemble blends the four joint distributions using a fixed-share Bayesian/exponential-weights update on realized joint log-loss:
+The dynamic ensemble blends the four joint distributions plus the uniform distribution as a fifth expert, using a fixed-share Bayesian/exponential-weights update on realized joint log-loss:
 
-- equal prior weights at the start of each 200-forecast epoch;
+- five equal prior weights at the start of each 200-forecast epoch;
 - at forecast t, each model weight is proportional to exp(- cumulative log-loss over earlier forecasts in the current epoch);
 - current target outcomes are appended only after all forecasts are scored.
 
-This is causal and has a log-loss regret bound within each epoch: cumulative mixture log-loss is at most log(4) above the best fixed component in that epoch. This bound does not guarantee strict improvement on every epoch, does not apply to Brier score, and does not guarantee superiority over a comparator that changes its selected model every forecast. The evaluation therefore still tests empirical performance against the trailing-200 prequential best-single comparator.
+This is causal and has a log-loss regret bound within each epoch: cumulative mixture log-loss is at most log(5) above the best fixed component, including uniform in that epoch. This bound does not guarantee strict improvement on every epoch, does not apply to Brier score, and does not guarantee superiority over a comparator that changes its selected model every forecast. The evaluation therefore still tests empirical performance against the trailing-200 prequential best-single comparator.
 
 ## Common evaluation
 
