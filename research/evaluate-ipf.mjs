@@ -150,18 +150,25 @@ const rows=parseCSV(fs.readFileSync(file,"utf8"));
 assert(rows.length>=BLOCKS.reduce((a,b)=>a+b,0)+100,"not enough history for 2x1000 test plus warmup");
 const first=rows.length-2000,mid=first+1000,last=rows.length;
 const a=score(rows,first,mid),b=score(rows,mid,last);
-const all=score(rows,first,last);
+const allTests=[...a.holmCorrectedPrimaryTests,...b.holmCorrectedPrimaryTests];
+const gates={
+  bothBlocksAllSixHolmPBelow005:allTests.every(x=>x.holm_p<0.05),
+  bothBlocksAllSixImprovementCILowerAboveZero:allTests.every(x=>x.ci95[0]>0),
+  bothBlocksPositionAndPairMarginalErrorsWithinTolerance:[a,b].every(x=>x.consistency.maxPositionMarginalError<=TOL && x.consistency.maxPairMarginalError<=TOL),
+  dataHasTwoCompleteDisjointBlocks:rows.length>=2000
+};
 const report={
  protocol:"pl5-ipf-joint-v1",dataFile:file,rows:rows.length,firstPeriod:rows[0].period,lastPeriod:rows.at(-1).period,
  formula:{alpha:ALPHA,iterations:SWEEPS,prior:"uniform joint",pairTarget:"(count + alpha/100)/(N+alpha)",positionTarget:"joint marginal only",pairOrder:PAIRS},
- evaluation:{method:"strict expanding-window prequential; each forecast uses draws strictly before target draw",blocks:[a,b],combined:all},
+ evaluation:{method:"strict expanding-window prequential; each forecast uses draws strictly before target draw",blocks:[a,b]},
  modelRegistry:MODELS,multipleTesting:"Holm across six prespecified primary log-loss tests; only one candidate model registered; any future candidate must be added before testing and correction family expanded",
  bootstrap:{method:"circular moving-block bootstrap",blockLength:20,resamples:BOOTSTRAPS,seed:SEED,confidenceLevel:.95},
  decision:{
-   accepted:false,
-   reason:"This historical holdout is retrospective and cannot be treated as an untouched confirmatory test if it influenced prior model design. Acceptance also requires both blocks' six Holm-adjusted primary tests to pass, positive paired-loss CI lower bounds, consistency errors within tolerance, and successful independent reproduction.",
+   accepted:Object.values(gates).every(Boolean) && false,
+   gates,
+   reason:"Even if numerical gates pass, this retrospective holdout cannot be confirmatory if it influenced prior model design; an untouched prospective 2,000-draw replication and independent reproduction are still required.",
    note:"A score improvement is evidence only; fair independent lottery draws remain non-predictable."
  }
 };
 fs.writeFileSync("research/ipf-evaluation-report.json",JSON.stringify(report,null,2)+"\n");
-console.log(JSON.stringify({periods:[a.startPeriod,a.endPeriod,b.startPeriod,b.endPeriod],block1:a.holmCorrectedPrimaryTests,block2:b.holmCorrectedPrimaryTests,consistency:[a.consistency,b.consistency],report:"research/ipf-evaluation-report.json"},null,2));
+console.log(JSON.stringify({periods:[a.startPeriod,a.endPeriod,b.startPeriod,b.endPeriod],block1:a.holmCorrectedPrimaryTests,block2:b.holmCorrectedPrimaryTests,consistency:[a.consistency,b.consistency],gates,report:"research/ipf-evaluation-report.json"},null,2));
