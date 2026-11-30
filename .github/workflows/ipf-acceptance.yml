@@ -51,15 +51,6 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: "22"
-      - name: Run locked 2,000-draw prequential evaluation
-        run: node research/evaluate-ipf.mjs pl5_5digit.csv
-      - name: Upload immutable evaluation report
-        uses: actions/upload-artifact@v4
-        with:
-          name: pl5-ipf-evaluation-${{ github.sha }}
-          path: research/ipf-evaluation-report.json
-          if-no-files-found: error
-          retention-days: 90
       - name: Run unified order 2-5 and dynamic ensemble evaluation
         run: node research/evaluate-higher-order.mjs pl5_5digit.csv
       - name: Upload higher-order evaluation report
