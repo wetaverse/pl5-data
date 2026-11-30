@@ -14,7 +14,6 @@ const iso = value => {
   if (!Number.isFinite(d.getTime()) || !/^\d{4}-\d{2}-\d{2}T/.test(value) || !value.endsWith("Z")) fail("timestamps must be valid UTC ISO-8601 strings ending in Z");
   return d.toISOString();
 };
-const canonical = value => JSON.stringify(value, Object.keys(value).sort());
 
 export function validateForecastArtifact(bytes) {
   let artifact;
@@ -49,11 +48,11 @@ export function verifyLedgerText(text) {
     if (entryHash(e) !== e.entryHash) fail("entry hash mismatch at line " + (i + 1));
     previous = e.entryHash; periods.add(e.period); entries.push(e);
   }
-  return { valid: true, entries: entries.length, lastEntryHash: previous };
+  return { valid: true, entries: entries.length, periods: [...periods], lastEntryHash: previous };
 }
-export function appendFrozenForecast({ ledgerPath, forecastPath, period, drawAt, dataPath, modelPath, frozenAt = new Date().toISOString() }) {
+export function appendFrozenForecast({ ledgerPath, forecastPath, period, drawAt, dataPath, modelPath }) {
   if (!/^\d{7}$/.test(period)) fail("period must be a seven-digit draw identifier");
-  const frozen = iso(frozenAt), draw = iso(drawAt);
+  const frozen = new Date().toISOString(), draw = iso(drawAt);
   if (Date.parse(frozen) >= Date.parse(draw)) fail("forecast must be frozen strictly before draw time");
   const forecastBytes = fs.readFileSync(forecastPath);
   const forecastCheck = validateForecastArtifact(forecastBytes);
@@ -62,7 +61,7 @@ export function appendFrozenForecast({ ledgerPath, forecastPath, period, drawAt,
   const prior = fs.existsSync(ledgerPath) ? fs.readFileSync(ledgerPath, "utf8") : "";
   const verified = verifyLedgerText(prior);
   if (prior && !prior.endsWith("\n")) fail("existing ledger must end with newline");
-  if (verified.entries && prior.includes('"period":"' + period + '"')) fail("period already frozen; entries cannot be overwritten");
+  if (verified.periods.includes(period)) fail("period already frozen; entries cannot be overwritten");
   const body = {
     schema: "pl5-forecast-ledger-v1", period, frozenAt: frozen, drawAt: draw,
     forecastSha256: sha256(forecastBytes), inputDataSha256, modelCodeSha256,
@@ -80,11 +79,11 @@ if (process.argv[1] && import.meta.url === new URL("file://" + process.argv[1]).
   try {
     if (command === "verify" && args.length === 1) {
       console.log(JSON.stringify(verifyLedgerText(fs.readFileSync(args[0], "utf8")), null, 2));
-    } else if (command === "freeze" && args.length === 7) {
-      const [ledgerPath, forecastPath, period, drawAt, dataPath, modelPath, frozenAt] = args;
-      console.log(JSON.stringify(appendFrozenForecast({ ledgerPath, forecastPath, period, drawAt, dataPath, modelPath, frozenAt }), null, 2));
+    } else if (command === "freeze" && args.length === 6) {
+      const [ledgerPath, forecastPath, period, drawAt, dataPath, modelPath] = args;
+      console.log(JSON.stringify(appendFrozenForecast({ ledgerPath, forecastPath, period, drawAt, dataPath, modelPath }), null, 2));
     } else {
-      fail("usage: node research/forecast-ledger.mjs verify <ledger.jsonl> | freeze <ledger> <forecast.json> <period> <drawAtUTC> <data.csv> <model.mjs> <frozenAtUTC>");
+      fail("usage: node research/forecast-ledger.mjs verify <ledger.jsonl> | freeze <ledger> <forecast.json> <period> <drawAtUTC> <data.csv> <model.mjs>");
     }
   } catch (error) {
     console.error(error.message);
