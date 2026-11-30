@@ -203,7 +203,7 @@ function evaluateBlock(rows,start,end,blockNo){
     const to=Math.min(dynamicLosses.length,from+WINDOW);
     let mixLoss=0;for(let i=from;i<to;i++)mixLoss+=dynamicLosses[i];
     const componentLosses=expertNames.map(name=>{let sum=0;for(let i=from;i<to;i++)sum+=logs[name][i];return sum;});
-    epochRegrets.push({from,to,mixtureMinusBestFixed:mixLoss-Math.min(...componentLosses),bound:Math.log(names.length)});
+    epochRegrets.push({from,to,mixtureMinusBestFixed:mixLoss-Math.min(...componentLosses),bound:Math.log(expertNames.length)});
   }
   const maxEpochRegret=Math.max(...epochRegrets.map(x=>x.mixtureMinusBestFixed));
   return {startPeriod:rows[start].period,endPeriod:rows[end-1].period,n:end-start,exactFiveDigitHits:exact,maxMarginalError:maxErrors,tests,means:Object.fromEntries([...names,"dynamic"].map(name=>[name,{logLossImprovement:diffs[name].log.reduce((a,b)=>a+b,0)/(end-start),brierImprovement:diffs[name].brier.reduce((a,b)=>a+b,0)/(end-start)}])),dynamicVsBestSingle:{logLossImprovement:ensembleVsBest.log.reduce((a,b)=>a+b,0)/(end-start),brierImprovement:ensembleVsBest.brier.reduce((a,b)=>a+b,0)/(end-start)},fixedShareRegret:{epochs:epochRegrets,maxEpochRegret,logKBound:Math.log(expertNames.length),satisfied:epochRegrets.every(x=>x.mixtureMinusBestFixed<=x.bound+1e-9)},rawDifferences:diffs,rawDynamicVsBestSingle:ensembleVsBest};
@@ -246,7 +246,7 @@ const report={
   order4:{constraints:5,iterations:`up to ${MODEL_MAX_SWEEPS}; stop at max marginal error <= ${CONVERGENCE_TOL}`,alpha:ALPHA},
   order5:{constraints:1,iterations:0,alpha:ALPHA,note:"direct smoothed five-way joint target; equivalent to one full-order constraint"}
  },
- ensemble:{method:"fixed-share Bayesian/exponential-weights mixture on joint log-loss",window:WINDOW,prior:"equal weights at each 200-forecast epoch",components:[...names,"uniform"],cutoff:"strictly before current forecast; current outcome appended only after scoring",guarantee:"within each epoch cumulative mixture log-loss is at most log(5) above the best fixed component, including uniform, in that epoch"},
+ ensemble:{method:"fixed-share Bayesian/exponential-weights mixture on joint log-loss",window:WINDOW,prior:"equal weights at each 200-forecast epoch",components:expertNames,cutoff:"strictly before current forecast; current outcome appended only after scoring",guarantee:"within each epoch cumulative mixture log-loss is at most log(5) above the best fixed component, including uniform, in that epoch"},
  evaluation:{method:"same strict expanding-window forecasts for all four models, ensemble and uniform baseline",blocks},
  multipleTesting:{method:"Holm across 24 tests: four orders plus dynamic versus uniform, log-loss and Brier, plus dynamic versus past-selected best single model, log-loss and Brier, in each block",tests:all.length,allTestsPass:testsPass},
  gates:{
