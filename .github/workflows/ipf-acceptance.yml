@@ -13,6 +13,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: pl5-ipf-acceptance
+  cancel-in-progress: true
+
 jobs:
   evaluate:
     runs-on: ubuntu-latest
