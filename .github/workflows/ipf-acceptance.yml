@@ -15,7 +15,7 @@ permissions:
 
 concurrency:
   group: pl5-ipf-acceptance
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   evaluate:
