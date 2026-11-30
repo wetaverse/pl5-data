@@ -21,9 +21,9 @@ Because 35 sweeps are finite, the script measures and reports maximum absolute e
 
 ## Scoring and multiplicity
 
-Primary tests: paired log-loss improvement over uniform for five position marginals and the full joint distribution. Holm correction is applied to all six tests. Brier improvement, top-label calibration, exact five-digit hits, and moving-block-bootstrap 95% intervals are also reported. Bootstrap is circular moving-block, length 20, 2,000 resamples, fixed seed 20261130.
+Primary tests: paired log-loss improvement over uniform for five position marginals and the full joint distribution. Holm correction is applied jointly to all 12 tests (six endpoints × two blocks). Brier improvement, top-label calibration, exact five-digit hits, and moving-block-bootstrap 95% intervals are also reported. Bootstrap is circular moving-block, length 20, 2,000 resamples, fixed seed 20261130.
 
-Only one candidate is registered in v1. Any explored candidate or hyperparameter variant must be added to the registry before evaluation; the confirmatory family must then include every model × primary endpoint test. No winner selection on the holdout is allowed. For a formal data-snooping-safe comparison among many candidate models, run a nested prequential selection procedure or a max-statistic block bootstrap on the complete frozen candidate registry; do not report the best candidate's unadjusted p-value.
+Only one candidate is registered in v1. Because the full historical list of previously explored candidates is not recoverable from the research record, the global model-search penalty is marked incomplete and acceptance is blocked. Any explored candidate or hyperparameter variant must be added to the registry before evaluation; the confirmatory family must then include every model × primary endpoint test. No winner selection on the holdout is allowed. For a formal data-snooping-safe comparison among many candidate models, run a nested prequential selection procedure or a max-statistic block bootstrap on the complete frozen candidate registry; do not report the best candidate's unadjusted p-value.
 
 ## Interpretation warning
 
