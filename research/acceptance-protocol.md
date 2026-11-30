@@ -68,3 +68,12 @@ These are not cosmetic details: different choices define different statistical m
 The source data repository is an ingest/archive project, not evidence of predictive skill. Its current CSV must be refreshed and source-checked before a new 180-draw descriptive report. A third-party mirror is not an official source.
 
 No model acceptance score or predictive advantage is claimed by this document.
+
+
+## Prospective ledger integrity limits
+
+- Each forecast entry must be strictly chronological, frozen before its declared draw time, and based on a CSV whose final period precedes the forecast period.
+- Forecast vectors contain exactly 100,000 finite, nonnegative probabilities summing to one; the ledger binds the forecast bytes, input data, model source, and previous entry hash.
+- The local machine clock is not an independent trusted timestamp authority. A hash chain detects later edits but does not, by itself, prove that an entry existed at the claimed wall-clock time.
+- Confirmatory prospective evidence therefore requires an externally timestamped immutable publication (for example, a public repository commit or trusted timestamp receipt) created before the draw. The local ledger is a necessary audit trail, not sufficient proof of prospective freezing.
+- Outcomes must be joined only after the draw and must never overwrite forecast entries. Missing or late forecasts count as failures; they are not silently dropped.
