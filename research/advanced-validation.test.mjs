@@ -149,3 +149,17 @@ test("dynamic ensemble weights are invariant to future outcomes",()=>{
   assert.deepEqual(a,b);
   assert.throws(()=>dynamicWeightsAt({a:[.1],b:[]},1));
 });
+
+import {referenceJointMarginal,referenceFitIPF} from "./independent-reference.mjs";
+
+test("independent string-decoded full IPF reproduces production pair updates",()=>{
+  const source=new Float64Array(STATES);
+  for(let s=0;s<STATES;s++)source[s]=1+(s%127)/127;
+  const q=normalizeProbability(source);
+  const constraints=[[0,1],[1,3],[2,4]].map(positions=>({positions,target:referenceJointMarginal(Array.from(q),positions)}));
+  const production=fitHigherOrderIPF(constraints,{iterations:2}).probability;
+  const independent=referenceFitIPF(constraints,{iterations:2});
+  let max=0;
+  for(let s=0;s<STATES;s++)max=Math.max(max,Math.abs(production[s]-independent[s]));
+  assert.ok(max<2e-14,"independent full joint mismatch: "+max);
+});
