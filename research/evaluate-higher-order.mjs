@@ -44,18 +44,6 @@ for(let order=2;order<=5;order++){
     return {positions,cells,size:10**order};
   });
 }
-function countsFor(rows,end,order){
-  const constraints=FAMILIES[order];
-  return constraints.map(({cells,size})=>{
-    const counts=new Float64Array(size);
-    for(let t=0;t<end;t++){
-      const d=rows[t].digits;let cell=0;
-      // Decode the ordered interaction directly from the observed row.
-      for(const pos of constraints[0].positions){} // no-op: positions differ by constraint
-    }
-    return counts;
-  });
-}
 function buildTargets(rows,end,order){
   return FAMILIES[order].map(({positions,size})=>{
     const counts=new Float64Array(size);
@@ -72,7 +60,10 @@ function normalize(p){
   let sum=0,comp=0;
   for(const x of p){const y=x-comp,t=sum+y;comp=(t-sum)-y;sum=t;}
   assert(Number.isFinite(sum)&&sum>0,"invalid joint mass");
-  for(let i=0;i<p.length;i++)p[i]/=sum;
+  for(let i=0;i<p.length;i++){
+    p[i]/=sum;
+    assert(Number.isFinite(p[i])&&p[i]>=0,"invalid normalized joint probability");
+  }
 }
 function fitOrder(rows,end,order,initialP=null){
   const specs=FAMILIES[order],targets=buildTargets(rows,end,order);
@@ -98,7 +89,9 @@ function fitOrder(rows,end,order,initialP=null){
     }
     if(maxError<=CONVERGENCE_TOL)break;
   }
-  return {p,maxMarginalError:maxError,iterations};
+  const converged=maxError<=CONVERGENCE_TOL;
+  assert(Number.isFinite(maxError)&&maxError>=0,"invalid IPF convergence diagnostic");
+  return {p,maxMarginalError:maxError,iterations,converged};
 }
 const EXPERT_PRIOR={order2:0.0125,order3:0.0125,order4:0.0125,order5:0.0125,uniform:0.95};
 function weightsAt(losses,t){
@@ -166,7 +159,9 @@ function evaluateBlock(rows,start,end,blockNo){
   for(let t=start;t<end;t++){
     const models={};
     for(let order=2;order<=5;order++){
-      const fit=fitOrder(rows,t,order,previousFits[order]||null),name="order"+order;models[name]=fit.p;previousFits[order]=fit.p;
+      const fit=fitOrder(rows,t,order,previousFits[order]||null),name="order"+order;
+      assert(fit.converged,"IPF failed to converge at "+rows[t].period+" for "+name+"; error="+fit.maxMarginalError);
+      models[name]=fit.p;previousFits[order]=fit.p;
       maxErrors[name]=Math.max(maxErrors[name],fit.maxMarginalError);
     }
     const localIndex=t-start;
@@ -230,6 +225,8 @@ function selfTest(){
       const fit=fitOrder(rows,rows.length,order);
       let mass=0;for(const x of fit.p){assert(Number.isFinite(x)&&x>=0,"invalid fitted probability");mass+=x;}
       assert(Math.abs(mass-1)<1e-10,"fitted joint does not normalize for order "+order);
+      assert(fit.converged&&fit.iterations<=MODEL_MAX_SWEEPS,"IPF convergence contract failed for order "+order);
+      assert(fit.iterations===0||fit.iterations>=1,"invalid IPF iteration diagnostic");
       const targets=buildTargets(rows,rows.length,order);
       const constraints=FAMILIES[order].map((spec,i)=>({positions:spec.positions,target:targets[i]}));
       const independent=order===5?Array.from(targets[0]):referenceFitIPF(constraints,{iterations:fit.iterations});
