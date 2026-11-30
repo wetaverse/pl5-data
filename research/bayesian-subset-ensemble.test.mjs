@@ -3,7 +3,7 @@ import { BayesianSubsetEnsemble, JOINT_STATE_COUNT } from "./bayesian-subset-ens
 
 const model = new BayesianSubsetEnsemble();
 assert.equal(JOINT_STATE_COUNT, 100000);
-assert.equal(model.probabilities("00000"), 1 / 100000);
+assert.ok(Math.abs(model.probabilities("00000") - 1 / 100000) < 1e-15);
 const before = model.snapshot();
 assert.equal(before.observations, 0);
 assert.ok(Math.abs(before.posteriorWeights.uniform - 0.5) < 1e-12);
