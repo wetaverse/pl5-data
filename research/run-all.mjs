@@ -44,6 +44,7 @@ function verifyFiles() {
     "research/evaluate-bayesian-subset.mjs",
     "research/bayesian-subset-ensemble.test.mjs",
     "research/pure-interaction-loglinear.mjs",
+    "research/pure-interaction-independent.mjs",
     "research/pure-interaction-loglinear.test.mjs",
     "research/pure-interaction-scoring.mjs",
     "research/pure-interaction-scoring.test.mjs",
