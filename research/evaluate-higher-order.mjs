@@ -148,14 +148,20 @@ function bestSingle(losses,t){
 function rng32(seed){return()=>{let t=seed+=0x6D2B79F5;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296;};}
 function quantile(a,q){const x=[...a].sort((u,v)=>u-v);return x[Math.floor(q*(x.length-1))];}
 function bootstrap(diff,seed){
-  const n=diff.length,rng=rng32(seed),samples=new Float64Array(BOOTSTRAPS);
-  let obs=0;for(const x of diff)obs+=x;obs/=n;
+  const n=diff.length,rng=rng32(seed),samples=new Float64Array(BOOTSTRAPS),nullSamples=new Float64Array(BOOTSTRAPS);
+  let obs=0;for(const x of diff){assert(Number.isFinite(x),"non-finite bootstrap input");obs+=x;}obs/=n;
+  const centered=Array.from(diff,x=>x-obs);
   for(let b=0;b<BOOTSTRAPS;b++){
-    let sum=0,k=0;while(k<n){const start=Math.floor(rng()*n),len=Math.min(BLOCK,n-k);for(let j=0;j<len;j++)sum+=diff[(start+j)%n];k+=len;}
-    samples[b]=sum/n;
+    let sum=0,nullSum=0,k=0;
+    while(k<n){
+      const start=Math.floor(rng()*n),len=Math.min(BLOCK,n-k);
+      for(let j=0;j<len;j++){const idx=(start+j)%n;sum+=diff[idx];nullSum+=centered[idx];}
+      k+=len;
+    }
+    samples[b]=sum/n;nullSamples[b]=nullSum/n;
   }
-  let extreme=0;for(const x of samples)if(Math.abs(x-obs)>=Math.abs(obs))extreme++;
-  return {mean:obs,ci95:[quantile(Array.from(samples),.025),quantile(Array.from(samples),.975)],p:(extreme+1)/(BOOTSTRAPS+1)};
+  let extreme=0;for(const x of nullSamples)if(Math.abs(x)>=Math.abs(obs))extreme++;
+  return {mean:obs,ci95:[quantile(Array.from(samples),.025),quantile(Array.from(samples),.975)],p:(extreme+1)/(BOOTSTRAPS+1),pValueMethod:"two-sided centered circular moving-block bootstrap under zero-mean null"};
 }
 function holm(tests){
   const sorted=tests.map((x,i)=>({...x,index:i})).sort((a,b)=>a.p-b.p);let prev=0;
