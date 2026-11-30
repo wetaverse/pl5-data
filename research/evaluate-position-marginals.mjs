@@ -51,7 +51,7 @@ function boot(a,seed){
  const n=a.length,r=rng(seed),v=new Float64Array(BOOTSTRAPS);let mean=0;
  for(const x of a)mean+=x;mean/=n;
  for(let b=0;b<BOOTSTRAPS;b++){let s=0,k=0;while(k<n){const st=Math.floor(r()*n),len=Math.min(BLOCK,n-k);for(let j=0;j<len;j++)s+=a[(st+j)%n];k+=len;}v[b]=s/n;}
- const z=Array.from(v).sort((x,y)=>x-y);let e=0;for(const x of v)if(Math.abs(x)>=Math.abs(mean))e++;
+ const z=Array.from(v).sort((x,y)=>x-y);let e=0;for(const x of v)if(Math.abs(x-mean)>=Math.abs(mean))e++;
  return {mean,ci95:[z[Math.floor(.025*(BOOTSTRAPS-1))],z[Math.floor(.975*(BOOTSTRAPS-1))]],p:(e+1)/(BOOTSTRAPS+1)};
 }
 function holm(ts){const s=ts.map((x,i)=>({...x,i})).sort((a,b)=>a.p-b.p);let prev=0;for(let i=0;i<s.length;i++){prev=Math.max(prev,Math.min(1,(s.length-i)*s[i].p));s[i].holm_p=prev;}return s.sort((a,b)=>a.i-b.i).map(({i,...x})=>x);}
