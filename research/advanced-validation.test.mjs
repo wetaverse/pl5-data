@@ -163,3 +163,9 @@ test("independent string-decoded full IPF reproduces production pair updates",()
   for(let s=0;s<STATES;s++)max=Math.max(max,Math.abs(production[s]-independent[s]));
   assert.ok(max<2e-14,"independent full joint mismatch: "+max);
 });
+
+test("calibration rejects non-binary labels and dynamic weights reject invalid histories early",()=>{
+  assert.throws(()=>equalMassCalibration([.2,.8],["yes",false],2));
+  assert.throws(()=>dynamicWeights({a:[.2,NaN],b:[.3,.4]},{minObservations:10}));
+  assert.throws(()=>dynamicWeights({a:[.2],b:[.3]},{window:1.5}));
+});
