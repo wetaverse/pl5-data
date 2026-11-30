@@ -1,0 +1,36 @@
+name: PL5 locked IPF acceptance
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - validation/pl5-acceptance-harness
+    paths:
+      - "research/**"
+      - "pl5_5digit.csv"
+
+permissions:
+  contents: read
+
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: validation/pl5-acceptance-harness
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: Validate harness
+        run: node --test research/evaluate-ipf.test.mjs
+      - name: Run locked 2,000-draw prequential evaluation
+        run: node research/evaluate-ipf.mjs pl5_5digit.csv
+      - name: Upload immutable evaluation report
+        uses: actions/upload-artifact@v4
+        with:
+          name: pl5-ipf-evaluation-${{ github.sha }}
+          path: research/ipf-evaluation-report.json
+          if-no-files-found: error
+          retention-days: 90
