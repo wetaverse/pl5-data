@@ -215,6 +215,41 @@ export function robustnessSummary(reference, scenarios) {
   return {referenceLoss:reference,scenarios:rows,worstAbsoluteDelta:Math.max(...rows.map(x=>Math.abs(x.delta)))};
 }
 
+/**
+ * Complete nested chronological candidate evaluation. Hyperparameters/model
+ * family are selected only on inner folds; the selected candidate is evaluated
+ * once on the untouched outer interval. Callback must fit using fold.trainEnd
+ * only and score only fold.validationStart..validationEnd.
+ */
+export function runNestedChronologicalSelection(candidates, split, evaluate) {
+  if(!Array.isArray(candidates)||!candidates.length||!split||!Array.isArray(split.inner)||!split.inner.length||!split.outer||typeof evaluate!=="function")throw new Error("invalid nested evaluation inputs");
+  const validFold=(fold,name)=>{
+    for(const key of ["trainStart","trainEnd","validationStart","validationEnd"])if(!Number.isInteger(fold[key])||fold[key]<0)throw new Error("invalid "+name+" fold boundary");
+    if(fold.trainStart!==0||fold.trainEnd<=fold.trainStart||fold.trainEnd>fold.validationStart||fold.validationStart>=fold.validationEnd)throw new Error("chronology violation in "+name+" fold");
+  };
+  split.inner.forEach((fold,i)=>validFold(fold,"inner "+i));
+  validFold(split.outer,"outer");
+  if(split.inner.some(f=>f.validationEnd>split.outer.testStart)||split.outer.trainEnd!==split.outer.testStart||split.outer.testEnd<=split.outer.testStart)throw new Error("inner or outer split leaks across the outer test boundary");
+  const seen=new Set();
+  for(const candidate of candidates){
+    const key=JSON.stringify(candidate);
+    if(seen.has(key))throw new Error("duplicate candidate in frozen registry");
+    seen.add(key);
+  }
+  const ranking=candidates.map(candidate=>{
+    const foldLosses=split.inner.map(fold=>{
+      const loss=evaluate(candidate,{trainStart:fold.trainStart,trainEnd:fold.trainEnd,validationStart:fold.validationStart,validationEnd:fold.validationEnd,role:"inner"});
+      if(!Number.isFinite(loss)||loss<0)throw new Error("inner validation loss must be finite and nonnegative");
+      return loss;
+    });
+    return {candidate,foldLosses,meanLoss:foldLosses.reduce((a,b)=>a+b,0)/foldLosses.length};
+  }).sort((a,b)=>a.meanLoss-b.meanLoss);
+  const selected=ranking[0].candidate;
+  const outerLoss=evaluate(selected,{trainStart:split.outer.trainStart,trainEnd:split.outer.trainEnd,validationStart:split.outer.testStart,validationEnd:split.outer.testEnd,role:"outer"});
+  if(!Number.isFinite(outerLoss)||outerLoss<0)throw new Error("outer test loss must be finite and nonnegative");
+  return {selected,innerRanking:ranking,outer:{loss:outerLoss,testStart:split.outer.testStart,testEnd:split.outer.testEnd},candidateCount:candidates.length,innerFoldCount:split.inner.length};
+}
+
 export function selectByInnerValidation(candidates, folds, evaluate) {
   if(!Array.isArray(candidates)||!candidates.length||!Array.isArray(folds)||!folds.length||typeof evaluate!=="function")throw new Error("invalid nested selection inputs");
   const results=candidates.map(candidate=>{
