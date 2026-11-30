@@ -20,7 +20,7 @@ test("prospective ledger freezes a valid 100,000-state forecast and verifies its
   const f=fixture(t);
   const result=appendFrozenForecast({...f,period:"2026002",drawAt:"2026-01-02T12:00:00.000Z",frozenAt:"2026-01-02T11:59:00.000Z"});
   assert.equal(result.entries,1);
-  assert.equal(verifyLedgerText(fs.readFileSync(f.ledgerPathPath,"utf8")).valid,true);
+  assert.equal(verifyLedgerText(fs.readFileSync(f.ledgerPath,"utf8")).valid,true);
 });
 
 test("ledger rejects a forecast frozen at or after draw time",t=>{
