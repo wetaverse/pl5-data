@@ -198,7 +198,13 @@ function selfTest(){
   const a=weightsAt(fake,2);fake.order2.push(999);fake.order3.push(0);fake.order4.push(999);fake.order5.push(0);
   const b=weightsAt(fake,2);assert(JSON.stringify(a)===JSON.stringify(b),"future losses leaked into ensemble weights");
   const sum=Object.values(a).reduce((x,y)=>x+y,0);assert(Math.abs(sum-1)<1e-12,"weights do not sum to one");
-  console.log("PASS: interaction family sizes, causal ensemble weights and normalization");
+  const rows=Array.from({length:300},(_,i)=>({digits:[Math.floor(i/100)%10,Math.floor(i/10)%10,i%10,(i*7)%10,(i*3)%10]}));
+  for(let order=2;order<=5;order++){
+    const fit=fitOrder(rows,rows.length,order);
+    let mass=0;for(const x of fit.p){assert(Number.isFinite(x)&&x>=0,"invalid fitted probability");mass+=x;}
+    assert(Math.abs(mass-1)<1e-10,"fitted joint does not normalize for order "+order);
+  }
+  console.log("PASS: interaction family sizes, causal ensemble weights, normalization and order-2-to-5 fits");
 }
 if(process.argv[2]==="--self-test"){selfTest();process.exit(0);}
 const file=process.argv[2]||"pl5_5digit.csv",rows=parseCSV(fs.readFileSync(file,"utf8"));
