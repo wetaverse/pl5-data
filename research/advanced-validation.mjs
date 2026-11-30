@@ -123,6 +123,26 @@ export function smoothedInteractionTarget(digitRows, positions, alpha=3000) {
   return target;
 }
 
+/**
+ * Enumerate position subsets in deterministic lexicographic order and build
+ * smoothed interaction targets. maxOrder=2 reproduces the ten-pair feature
+ * family; orders 3-5 are exploratory extensions, never presumed superior.
+ */
+export function buildInteractionConstraints(digitRows, {minOrder=2,maxOrder=3,alpha=3000}={}) {
+  if(!Number.isInteger(minOrder)||!Number.isInteger(maxOrder)||minOrder<2||maxOrder>5||minOrder>maxOrder)throw new Error("interaction orders must satisfy 2 <= minOrder <= maxOrder <= 5");
+  if(!Array.isArray(digitRows)||!digitRows.length)throw new Error("nonempty digit history required");
+  const constraints=[];
+  function choose(prefix,next,remaining){
+    if(remaining===0){
+      constraints.push({positions:prefix,target:smoothedInteractionTarget(digitRows,prefix,alpha)});
+      return;
+    }
+    for(let p=next;p<=5-remaining;p++)choose([...prefix,p],p+1,remaining-1);
+  }
+  for(let order=minOrder;order<=maxOrder;order++)choose([],0,order);
+  return constraints;
+}
+
 export function fitHigherOrderIPF(constraints, {iterations=35, initial=null, tolerance=1e-12}={}) {
   if(!Array.isArray(constraints)||!constraints.length||!Number.isInteger(iterations)||iterations<1) throw new Error("invalid higher-order IPF configuration");
   const prepared=constraints.map(({positions,target})=>{
