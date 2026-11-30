@@ -97,3 +97,41 @@ export function nestedChronologicalFolds(length, {outerTestSize=200, innerFolds=
   }
   return {inner,outer:{trainStart:0,trainEnd:outerStart,testStart:outerStart,testEnd:length}};
 }
+
+export function fitHigherOrderIPF(constraints, {iterations=35, initial=null, tolerance=1e-12}={}) {
+  if(!Array.isArray(constraints)||!constraints.length||!Number.isInteger(iterations)||iterations<1) throw new Error("invalid higher-order IPF configuration");
+  const prepared=constraints.map(({positions,target})=>{
+    if(!Array.isArray(positions)||positions.length<2||positions.length>5||new Set(positions).size!==positions.length||positions.some(x=>!Number.isInteger(x)||x<0||x>=5)) throw new Error("invalid interaction positions");
+    const cells=10**positions.length;
+    if(!target||target.length!==cells) throw new Error("interaction target has wrong dimension");
+    const q=Float64Array.from(target);
+    let sum=0;
+    for(const x of q){if(!Number.isFinite(x)||x<=0)throw new Error("smoothed interaction targets must be positive and finite");sum+=x;}
+    if(Math.abs(sum-1)>tolerance)throw new Error("interaction target must sum to one");
+    return {positions,target:q};
+  });
+  let p=initial?normalizeProbability(initial):new Float64Array(STATES).fill(1/STATES);
+  for(let it=0;it<iterations;it++) for(const {positions,target} of prepared){
+    const current=new Float64Array(target.length), cells=new Uint32Array(STATES);
+    for(let s=0;s<STATES;s++){
+      let cell=0;
+      for(const pos of positions)cell=cell*10+(Math.floor(s/10**(4-pos))%10);
+      cells[s]=cell;current[cell]+=p[s];
+    }
+    const ratio=new Float64Array(target.length);
+    for(let c=0;c<target.length;c++){
+      if(!(current[c]>0)||!Number.isFinite(current[c]))throw new Error("zero or invalid current interaction marginal");
+      ratio[c]=target[c]/current[c];
+      if(!Number.isFinite(ratio[c])||ratio[c]<=0)throw new Error("invalid interaction scaling factor");
+    }
+    for(let s=0;s<STATES;s++)p[s]*=ratio[cells[s]];
+    p=normalizeProbability(p);
+  }
+  const diagnostics=prepared.map(({positions,target})=>{
+    const got=marginal(p,positions);
+    let maxAbsoluteError=0;
+    for(let i=0;i<target.length;i++)maxAbsoluteError=Math.max(maxAbsoluteError,Math.abs(got[i]-target[i]));
+    return {positions,maxAbsoluteError};
+  });
+  return {probability:p,diagnostics,maxMarginalError:Math.max(...diagnostics.map(x=>x.maxAbsoluteError))};
+}
