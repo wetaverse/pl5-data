@@ -14,9 +14,9 @@ For each forecast origin, the model is refit using only rows strictly earlier th
 Each interaction target is smoothed with a symmetric Dirichlet prior of total strength alpha=3000:
 `target[cell] = (count[cell] + alpha / numberOfCells) / (trainingRows + alpha)`
 
-For orders 2–4, generalized IPF starts from a uniform 100,000-cell joint distribution and applies constraints in lexicographic subset order. Each forecast permits at most 20 complete sweeps; it stops early only when the maximum absolute fitted-marginal error is <= 1e-7. The maximum residual is reported. A forecast family that does not meet the convergence gate is not eligible for acceptance. Order 5 is the direct smoothed full-joint target, equivalent to fitting its single full-order constraint exactly.
+For orders 2–4, generalized IPF starts from a uniform 100,000-cell joint distribution at the first forecast and warm-starts each subsequent forecast from the preceding forecast's fitted joint distribution and applies constraints in lexicographic subset order. Each forecast permits at most 10 complete sweeps; it stops early only when the maximum absolute fitted-marginal error is <= 1e-7. The maximum residual is reported. A forecast family that does not meet the convergence gate is not eligible for acceptance. Order 5 is the direct smoothed full-joint target, equivalent to fitting its single full-order constraint exactly.
 
-The 20-sweep cap is a computationally locked candidate setting, not evidence that the fitted marginals converge. The separate convergence gate is mandatory.
+The 10-sweep cap is a computationally locked candidate setting, not evidence that the fitted marginals converge. The separate convergence gate is mandatory.
 
 ## Dynamic ensemble and comparator
 
