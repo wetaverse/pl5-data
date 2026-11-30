@@ -59,3 +59,22 @@ Run its deterministic checks and evaluation:
 node research/pure-interaction-loglinear.test.mjs
 node research/evaluate-pure-interaction.mjs pl5_5digit.csv
 ```
+
+
+### Scoring regression and synthetic recovery
+
+The pure-interaction evaluator uses shared tested Brier primitives in
+`pure-interaction-scoring.mjs`. Both Log-loss and multiclass Brier improvement
+are defined as uniform-baseline loss minus candidate loss, so positive values
+always mean improvement. Regression tests cover the sign, uniform identity,
+and the Bayesian mixture's squared-norm identity. The model test also injects a
+known 20% pairwise diagonal dependence into synthetic data and checks that the
+full-joint estimator recovers that signal. These tests establish implementation
+behavior under a controlled synthetic process, not predictive advantage on
+the real lottery archive.
+
+Run:
+```bash
+node research/pure-interaction-scoring.test.mjs
+node research/pure-interaction-loglinear.test.mjs
+```
