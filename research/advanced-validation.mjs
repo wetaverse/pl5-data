@@ -257,3 +257,67 @@ export function jointScores(probability, outcomeIndex) {
   for(const x of p)squares+=x*x;
   return {logLoss:-Math.log(Math.max(p[outcomeIndex],Number.MIN_VALUE)),brier:1-2*p[outcomeIndex]+squares};
 }
+
+/**
+ * Log-domain generalized IPF. Avoids multiplicative underflow during fitting.
+ * Final Float64 output can still underflow below the representable range; this
+ * is reported explicitly rather than silently clipped.
+ */
+export function fitHigherOrderIPFLog(constraints, {iterations=35, initial=null, tolerance=1e-10}={}) {
+  if(!Array.isArray(constraints)||!constraints.length||!Number.isInteger(iterations)||iterations<1)throw new Error("invalid log-IPF configuration");
+  const prepared=constraints.map(({positions,target})=>{
+    if(!Array.isArray(positions)||positions.length<2||positions.length>5||new Set(positions).size!==positions.length||positions.some(x=>!Number.isInteger(x)||x<0||x>=5))throw new Error("invalid interaction positions");
+    if(!target||target.length!==10**positions.length)throw new Error("interaction target has wrong dimension");
+    const q=Float64Array.from(target);let sum=0;
+    for(const x of q){if(!Number.isFinite(x)||x<=0)throw new Error("log-IPF targets must be positive and finite");sum+=x;}
+    if(Math.abs(sum-1)>1e-10)throw new Error("interaction target must sum to one");
+    const cells=Uint32Array.from({length:STATES},(_,s)=>{
+      let c=0;for(const pos of positions)c=c*10+(Math.floor(s/10**(4-pos))%10);return c;
+    });
+    return {positions,target:q,cells};
+  });
+  const logp=new Float64Array(STATES);
+  if(initial){
+    const p=normalizeProbability(initial);
+    for(let s=0;s<STATES;s++)logp[s]=p[s]>0?Math.log(p[s]):-Infinity;
+    if(logp.some(x=>x===-Infinity))throw new Error("initial joint distribution must have strictly positive cells");
+  }else logp.fill(-Math.log(STATES));
+  const logsumexp=values=>{
+    let max=-Infinity;for(const x of values)if(x>max)max=x;
+    if(!Number.isFinite(max))return max;
+    let sum=0;for(const x of values)sum+=Math.exp(x-max);
+    return max+Math.log(sum);
+  };
+  const trace=[];
+  for(let it=0;it<iterations;it++){
+    for(const {target,cells} of prepared){
+      const maxima=new Float64Array(target.length);maxima.fill(-Infinity);
+      for(let s=0;s<STATES;s++)if(logp[s]>maxima[cells[s]])maxima[cells[s]]=logp[s];
+      const sums=new Float64Array(target.length);
+      for(let s=0;s<STATES;s++)sums[cells[s]]+=Math.exp(logp[s]-maxima[cells[s]]);
+      for(let c=0;c<target.length;c++){
+        if(!Number.isFinite(maxima[c])||!(sums[c]>0))throw new Error("unreachable interaction cell in log-IPF");
+      }
+      for(let s=0;s<STATES;s++){
+        const c=cells[s], logCurrent=maxima[c]+Math.log(sums[c]);
+        logp[s]+=Math.log(target[c])-logCurrent;
+      }
+      const z=logsumexp(logp);
+      if(!Number.isFinite(z))throw new Error("log-IPF normalization failed");
+      for(let s=0;s<STATES;s++)logp[s]-=z;
+    }
+    let maxError=0;
+    for(const {target,cells} of prepared){
+      const maxima=new Float64Array(target.length);maxima.fill(-Infinity);
+      for(let s=0;s<STATES;s++)if(logp[s]>maxima[cells[s]])maxima[cells[s]]=logp[s];
+      const sums=new Float64Array(target.length);
+      for(let s=0;s<STATES;s++)sums[cells[s]]+=Math.exp(logp[s]-maxima[cells[s]]);
+      for(let c=0;c<target.length;c++)maxError=Math.max(maxError,Math.abs(Math.exp(maxima[c]+Math.log(sums[c]))-target[c]));
+    }
+    trace.push(maxError);
+  }
+  const probability=new Float64Array(STATES);let underflowCells=0;
+  for(let s=0;s<STATES;s++){probability[s]=Math.exp(logp[s]);if(probability[s]===0)underflowCells++;}
+  const normalized=normalizeProbability(probability);
+  return {probability:normalized,iterations,converged:trace.at(-1)<=tolerance,maxMarginalError:trace.at(-1),maxMarginalErrorByIteration:trace,underflowCells};
+}
