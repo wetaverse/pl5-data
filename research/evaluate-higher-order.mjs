@@ -7,7 +7,7 @@
 import fs from "node:fs";
 import {referenceFitIPF} from "./independent-reference.mjs";
 
-const STATES=100000, ALPHA=3000, BOOTSTRAPS=2000, SEED=20261130, BLOCK=20;
+const STATES=100000, PRIOR_PER_CELL=30, BOOTSTRAPS=2000, SEED=20261130, BLOCK=20;
 const MODEL_MAX_SWEEPS=35, CONVERGENCE_TOL=1e-7;
 const WINDOW=200, MIN_HISTORY=100;
 
@@ -62,7 +62,8 @@ function buildTargets(rows,end,order){
     for(let t=0;t<end;t++){
       let cell=0;for(const pos of positions)cell=cell*10+rows[t].digits[pos];counts[cell]++;
     }
-    const target=new Float64Array(size),den=end+ALPHA,prior=ALPHA/size;
+    const alpha=PRIOR_PER_CELL*size;
+    const target=new Float64Array(size),den=end+alpha,prior=PRIOR_PER_CELL;
     for(let c=0;c<size;c++)target[c]=(counts[c]+prior)/den;
     return target;
   });
@@ -245,10 +246,10 @@ const report={
  protocol:"pl5-unified-order2-5-prequential-v1",
  data:{rows:rows.length,firstPeriod:rows[0].period,lastPeriod:rows.at(-1).period},
  models:{
-  order2:{constraints:10,iterations:`up to ${MODEL_MAX_SWEEPS}; stop at max marginal error <= ${CONVERGENCE_TOL}`,alpha:ALPHA},
-  order3:{constraints:10,iterations:`up to ${MODEL_MAX_SWEEPS}; stop at max marginal error <= ${CONVERGENCE_TOL}`,alpha:ALPHA},
-  order4:{constraints:5,iterations:`up to ${MODEL_MAX_SWEEPS}; stop at max marginal error <= ${CONVERGENCE_TOL}`,alpha:ALPHA},
-  order5:{constraints:1,iterations:0,alpha:ALPHA,note:"direct smoothed five-way joint target; equivalent to one full-order constraint"}
+  order2:{constraints:10,iterations:`up to ${MODEL_MAX_SWEEPS}; stop at max marginal error <= ${CONVERGENCE_TOL}`,priorPerCell:PRIOR_PER_CELL,alpha:PRIOR_PER_CELL*100},
+  order3:{constraints:10,iterations:`up to ${MODEL_MAX_SWEEPS}; stop at max marginal error <= ${CONVERGENCE_TOL}`,priorPerCell:PRIOR_PER_CELL,alpha:PRIOR_PER_CELL*1000},
+  order4:{constraints:5,iterations:`up to ${MODEL_MAX_SWEEPS}; stop at max marginal error <= ${CONVERGENCE_TOL}`,priorPerCell:PRIOR_PER_CELL,alpha:PRIOR_PER_CELL*10000},
+  order5:{constraints:1,iterations:0,priorPerCell:PRIOR_PER_CELL,alpha:PRIOR_PER_CELL*100000,note:"direct smoothed five-way joint target; equivalent to one full-order constraint"}
  },
  ensemble:{method:"fixed-share Bayesian/exponential-weights mixture on joint log-loss",window:WINDOW,prior:EXPERT_PRIOR,components:["order2","order3","order4","order5","uniform"],cutoff:"strictly before current forecast; current outcome appended only after scoring",guarantee:"within each epoch cumulative mixture log-loss is at most log(5) above the best fixed component, including uniform, in that epoch"},
  evaluation:{method:"same strict expanding-window forecasts for all four models, ensemble and uniform baseline",blocks},
