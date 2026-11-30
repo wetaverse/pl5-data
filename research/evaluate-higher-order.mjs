@@ -8,7 +8,7 @@ import fs from "node:fs";
 import {referenceFitIPF} from "./independent-reference.mjs";
 
 const STATES=100000, ALPHA=3000, BOOTSTRAPS=2000, SEED=20261130, BLOCK=20;
-const MODEL_MAX_SWEEPS=20, CONVERGENCE_TOL=1e-7;
+const MODEL_MAX_SWEEPS=10, CONVERGENCE_TOL=1e-7;
 const WINDOW=200, MIN_HISTORY=100;
 
 function assert(ok,msg){if(!ok)throw new Error(msg);}
@@ -73,10 +73,10 @@ function normalize(p){
   assert(Number.isFinite(sum)&&sum>0,"invalid joint mass");
   for(let i=0;i<p.length;i++)p[i]/=sum;
 }
-function fitOrder(rows,end,order){
+function fitOrder(rows,end,order,initialP=null){
   const specs=FAMILIES[order],targets=buildTargets(rows,end,order);
   if(order===5)return {p:targets[0],maxMarginalError:0,iterations:0};
-  const p=new Float64Array(STATES);p.fill(1/STATES);
+  const p=initialP?new Float64Array(initialP):new Float64Array(STATES);if(!initialP)p.fill(1/STATES);
   const maxSweeps=MODEL_MAX_SWEEPS;
   let maxError=Infinity,iterations=0;
   for(let it=0;it<maxSweeps;it++){
@@ -87,8 +87,8 @@ function fitOrder(rows,end,order){
       const ratio=new Float64Array(size);
       for(let c=0;c<size;c++){assert(cur[c]>0&&Number.isFinite(cur[c]),"invalid current marginal");ratio[c]=target[c]/cur[c];}
       for(let s=0;s<STATES;s++)p[s]*=ratio[cells[s]];
-      normalize(p);
     }
+    normalize(p);
     maxError=0;
     for(let k=0;k<specs.length;k++){
       const {cells,size}=specs[k],target=targets[k],got=new Float64Array(size);
@@ -159,10 +159,11 @@ function evaluateBlock(rows,start,end,blockNo){
   const diffs=Object.fromEntries([...names,"dynamic"].map(n=>[n,{log:[],brier:[]}]));
   const ensembleVsBest={log:[],brier:[]},dynamicLosses=[],maxErrors=Object.fromEntries(names.map(n=>[n,0]));
   let exact=Object.fromEntries([...names,"dynamic"].map(n=>[n,0]));
+  const previousFits={};
   for(let t=start;t<end;t++){
     const models={};
     for(let order=2;order<=5;order++){
-      const fit=fitOrder(rows,t,order),name="order"+order;models[name]=fit.p;
+      const fit=fitOrder(rows,t,order,previousFits[order]||null),name="order"+order;models[name]=fit.p;previousFits[order]=fit.p;
       maxErrors[name]=Math.max(maxErrors[name],fit.maxMarginalError);
     }
     const localIndex=t-start;
