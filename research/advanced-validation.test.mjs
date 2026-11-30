@@ -275,12 +275,12 @@ test("prequential ensemble rejects mismatched model registries and future-short 
   assert.throws(()=>prequentialBlendAtForecast({a:p,b:p},{a:[],b:[]},1));
 });
 
-test("independent full-state audit covers every ordered interaction family from pairs through five-way joint",()=>{
+test("independent full-state audit cross-checks all 25 pair-to-four-way updates without a tautological five-way overwrite",()=>{
   const source=new Float64Array(STATES);
   for(let s=0;s<STATES;s++)source[s]=1+((s*7919)%100003)/100003;
   const q=normalizeProbability(source);
   const constraints=[];
-  for(let order=2;order<=5;order++){
+  for(let order=2;order<=4;order++){
     const choose=(prefix,next)=>{
       if(prefix.length===order){
         constraints.push({positions:prefix,target:referenceJointMarginal(Array.from(q),prefix)});
@@ -290,9 +290,11 @@ test("independent full-state audit covers every ordered interaction family from 
     };
     choose([],0);
   }
-  assert.equal(constraints.length,26);
-  const production=fitHigherOrderIPF(constraints,{iterations:1}).probability;
-  const independent=referenceFitIPF(constraints,{iterations:1});
+  assert.equal(constraints.length,25);
+  // A five-way constraint determines every state directly. Including it last
+  // would overwrite all earlier updates and make this independence test trivial.
+  const production=fitHigherOrderIPF(constraints,{iterations:3}).probability;
+  const independent=referenceFitIPF(constraints,{iterations:3});
   let maxAbsoluteError=0;
   for(let state=0;state<STATES;state++)maxAbsoluteError=Math.max(maxAbsoluteError,Math.abs(production[state]-independent[state]));
   assert.ok(maxAbsoluteError<5e-14,"full-state independent reproduction mismatch: "+maxAbsoluteError);
