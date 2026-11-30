@@ -1,0 +1,46 @@
+{
+  "protocol_id": "pl5-ipf-joint-v1",
+  "status": "blocked_unresolved_specification",
+  "fixed": {
+    "alpha": 3000,
+    "ipf_iterations": 35,
+    "variables": 5,
+    "pairwise_interactions": 10,
+    "output_states": 100000,
+    "fitting": "expanding_history_strictly_prequential",
+    "evaluation_blocks": [
+      1000,
+      1000
+    ],
+    "primary_tests": [
+      "position_1",
+      "position_2",
+      "position_3",
+      "position_4",
+      "position_5",
+      "joint"
+    ],
+    "multiple_testing": "Holm",
+    "metrics": [
+      "log_loss",
+      "multiclass_brier",
+      "calibration",
+      "block_bootstrap_confidence_intervals"
+    ],
+    "baselines": {
+      "position_uniform_probability": 0.1,
+      "joint_uniform_probability": 0.00001
+    }
+  },
+  "unresolved": [
+    "shrinkage_target_and_alpha_definition",
+    "pairwise_target_table_construction",
+    "initial_joint_distribution",
+    "exact_ipf_update_equation_and_pair_update_order",
+    "zero_cells_and_numerical_stability",
+    "bootstrap_block_length_replicates_seed_confidence_level",
+    "calibration_statistic_and_superiority_test",
+    "candidate_registry_and_model_search_penalty"
+  ],
+  "publish_predictions": false
+}
