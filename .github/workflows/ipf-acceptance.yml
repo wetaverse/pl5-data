@@ -36,7 +36,7 @@ jobs:
           node-version: "22"
       - name: Validate harness
         run: |
-          node --test research/evaluate-ipf.test.mjs research/advanced-validation.test.mjs
+          node --test research/evaluate-ipf.test.mjs research/advanced-validation.test.mjs research/forecast-ledger.test.mjs
           node research/evaluate-higher-order.mjs --self-test
           node --check research/evaluate-position-marginals.mjs
           node --check research/evaluate-positional-transitions.mjs
