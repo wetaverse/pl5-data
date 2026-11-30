@@ -62,16 +62,31 @@ for(let bi=0;bi<source.evaluation.blocks.length;bi++){
   }
 }
 const corrected=holm(tests);
+const uniformLog=Math.log(100000),logK=Math.log(4);
+const independentlyCheckedRegret=source.evaluation.blocks.map(block=>{
+  const dynamic=block.rawDifferences.dynamic.log.map(x=>uniformLog-x);
+  const components=["order2","order3","order4","order5"].map(name=>block.rawDifferences[name].log.map(x=>uniformLog-x));
+  const epochs=[];
+  for(let from=0;from<dynamic.length;from+=200){
+    const to=Math.min(dynamic.length,from+200);
+    let mix=0;for(let i=from;i<to;i++)mix+=dynamic[i];
+    const modelTotals=components.map(values=>{let sum=0;for(let i=from;i<to;i++)sum+=values[i];return sum;});
+    epochs.push({from,to,regret:mix-Math.min(...modelTotals)});
+  }
+  return {epochs,logKBound:logK,satisfied:epochs.every(x=>x.regret<=logK+1e-8)};
+});
 const result={
   protocol:"pl5-independent-statistical-recheck-v1",
   method:"separate implementation; xorshift32 RNG; 4,000 circular moving-block bootstrap resamples; block length 20; independent Holm implementation",
   inputProtocol:source.protocol,
   testCount:corrected.length,
   results:corrected,
+  fixedShareRegret:independentlyCheckedRegret,
   gates:{
     complete24TestFamily:corrected.length===24,
     all24HolmAndCI:corrected.length===24&&corrected.every(x=>x.holm_p<.05&&x.ci95[0]>0),
-    dynamicBeatsPastBestSingleBothBlocks:corrected.filter(x=>x.name.includes("vs_prequential_best_single")).length===4&&corrected.filter(x=>x.name.includes("vs_prequential_best_single")).every(x=>x.holm_p<.05&&x.ci95[0]>0)
+    dynamicBeatsPastBestSingleBothBlocks:corrected.filter(x=>x.name.includes("vs_prequential_best_single")).length===4&&corrected.filter(x=>x.name.includes("vs_prequential_best_single")).every(x=>x.holm_p<.05&&x.ci95[0]>0),
+    independentlyVerifiedFixedShareLogLossRegret:independentlyCheckedRegret.length===2&&independentlyCheckedRegret.every(x=>x.satisfied)
   },
   limitation:"This independently recomputes inference from frozen per-draw score differences. It does not independently regenerate all 100,000-state forecasts; a separate forecast-engine reproduction remains required."
 };
