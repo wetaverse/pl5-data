@@ -226,7 +226,7 @@ function selfTest(){
       let mass=0;for(const x of fit.p){assert(Number.isFinite(x)&&x>=0,"invalid fitted probability");mass+=x;}
       assert(Math.abs(mass-1)<1e-10,"fitted joint does not normalize for order "+order);
       assert(fit.converged&&fit.iterations<=MODEL_MAX_SWEEPS,"IPF convergence contract failed for order "+order);
-      assert(fit.iterations===0||fit.iterations>=1,"invalid IPF iteration diagnostic");
+      assert(order===5?fit.iterations===0:fit.iterations>=1,"invalid IPF iteration diagnostic");
       const targets=buildTargets(rows,rows.length,order);
       const constraints=FAMILIES[order].map((spec,i)=>({positions:spec.positions,target:targets[i]}));
       const independent=order===5?Array.from(targets[0]):referenceFitIPF(constraints,{iterations:fit.iterations});
