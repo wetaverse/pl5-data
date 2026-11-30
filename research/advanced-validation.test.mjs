@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {normalizeProbability,marginal,referenceMarginal,equalMassCalibration,dynamicWeights,nestedChronologicalFolds,fitHigherOrderIPF,blendJointModels,ablationSummary,robustnessSummary,selectByInnerValidation,shrinkJointTowardUniform,independentJointFromMarginals,multiclassCalibration,categoricalScores,jointScores,fitHigherOrderIPFLog,STATES} from "./advanced-validation.mjs";
+import {normalizeProbability,marginal,referenceMarginal,equalMassCalibration,dynamicWeights,nestedChronologicalFolds,fitHigherOrderIPF,blendJointModels,ablationSummary,robustnessSummary,selectByInnerValidation,shrinkJointTowardUniform,independentJointFromMarginals,multiclassCalibration,categoricalScores,jointScores,fitHigherOrderIPFLog,dynamicWeightsAt,STATES} from "./advanced-validation.mjs";
 
 test("normalization rejects zero, negative, NaN and infinite mass",()=>{
   assert.throws(()=>normalizeProbability(new Float64Array(STATES)));
@@ -139,4 +139,13 @@ test("log-domain IPF reports incompatible constraints instead of claiming conver
   const fit=fitHigherOrderIPFLog([{positions:[0,1],target:pair},{positions:[0,1,2],target:triple}],{iterations:2});
   assert.equal(fit.converged,false);
   assert.ok(fit.maxMarginalError>1e-10);
+});
+
+test("dynamic ensemble weights are invariant to future outcomes",()=>{
+  const base={a:Array(150).fill(.2),b:Array(150).fill(.3)};
+  const changed={a:[...base.a,...Array(50).fill(100)],b:[...base.b,...Array(50).fill(.001)]};
+  const a=dynamicWeightsAt(base,150,{window:100,minObservations:50});
+  const b=dynamicWeightsAt(changed,150,{window:100,minObservations:50});
+  assert.deepEqual(a,b);
+  assert.throws(()=>dynamicWeightsAt({a:[.1],b:[]},1));
 });
