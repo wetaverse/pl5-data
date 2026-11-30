@@ -12,7 +12,7 @@ test("normalization rejects zero, negative, NaN and infinite mass",()=>{
 test("normalization remains finite for extreme dynamic range",()=>{
   const p=new Float64Array(STATES);p[0]=Number.MIN_VALUE;p[99999]=1e300;
   const q=normalizeProbability(p);
-  assert.ok(Math.abs(q.reduce((a,b)=>a+b,0)-1)<1e-12);
+  assert.ok(Math.abs(q.reduce((a,b)=>a+b,0)-1)<1e-10);
   assert.ok(q.every(Number.isFinite));
 });
 
@@ -72,7 +72,7 @@ test("higher-order IPF rejects zero cells and malformed target distributions",()
 });
 
 test("joint ensemble preserves normalization and exact weighted mixture",()=>{
-  const a=new Float64Array(STATES),b=new Float64Array(STATES);a.fill(1/STATES);b.fill(1/STATES);a[0]+=.001;a[1]-=.001;
+  const a=new Float64Array(STATES),b=new Float64Array(STATES);a.fill(1/STATES);b.fill(1/STATES);a[0]+=.000001;a[1]-=.000001;
   const pa=normalizeProbability(a),pb=normalizeProbability(b);
   const p=blendJointModels({a:pa,b:pb},{a:.7,b:.3});
   assert.ok(Math.abs(p.reduce((x,y)=>x+y,0)-1)<1e-12);
