@@ -14,21 +14,19 @@ For each forecast origin, the model is refit using only rows strictly earlier th
 Each interaction target is smoothed with a symmetric Dirichlet prior of total strength alpha=3000:
 `target[cell] = (count[cell] + alpha / numberOfCells) / (trainingRows + alpha)`
 
-For orders 2–4, generalized IPF starts from a uniform 100,000-cell joint distribution and applies constraints in lexicographic subset order. Each forecast permits at most 5 complete sweeps; it stops early only when the maximum absolute fitted-marginal error is <= 1e-10. The maximum residual is reported. A forecast family that does not meet the convergence gate is not eligible for acceptance. Order 5 is the direct smoothed full-joint target, equivalent to fitting its single full-order constraint exactly.
+For orders 2–4, generalized IPF starts from a uniform 100,000-cell joint distribution and applies constraints in lexicographic subset order. Each forecast permits at most 100 complete sweeps; it stops early only when the maximum absolute fitted-marginal error is <= 1e-10. The maximum residual is reported. A forecast family that does not meet the convergence gate is not eligible for acceptance. Order 5 is the direct smoothed full-joint target, equivalent to fitting its single full-order constraint exactly.
 
-The five-sweep cap is a computationally locked candidate setting, not evidence that the fitted marginals converge. The separate convergence gate is mandatory.
+The 100-sweep cap is a computationally locked candidate setting, not evidence that the fitted marginals converge. The separate convergence gate is mandatory.
 
 ## Dynamic ensemble and comparator
 
-The dynamic ensemble blends the four joint distributions. Its weights are computed only from each model's realized joint log-losses strictly before the current forecast:
+The dynamic ensemble blends the four joint distributions using a fixed-share Bayesian/exponential-weights update on realized joint log-loss:
 
-- trailing window: 200 prior forecasts;
-- minimum history before adaptation: 100 forecasts (equal weights before then);
-- temperature: 0.25;
-- prior shrinkage strength: 100;
-- minimum weight floor: 0.02.
+- equal prior weights at the start of each 200-forecast epoch;
+- at forecast t, each model weight is proportional to exp(- cumulative log-loss over earlier forecasts in the current epoch);
+- current target outcomes are appended only after all forecasts are scored.
 
-The best-single comparator is selected at each forecast using only the same trailing prequential log-loss history. During the first 100 forecasts, ties resolve deterministically to order 2. The ensemble is compared against this causal comparator on both joint log-loss and joint Brier score.
+This is causal and has a log-loss regret bound within each epoch: cumulative mixture log-loss is at most log(4) above the best fixed component in that epoch. This bound does not guarantee strict improvement on every epoch, does not apply to Brier score, and does not guarantee superiority over a comparator that changes its selected model every forecast. The evaluation therefore still tests empirical performance against the trailing-200 prequential best-single comparator.
 
 ## Common evaluation
 
