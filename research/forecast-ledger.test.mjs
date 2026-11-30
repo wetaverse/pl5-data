@@ -48,7 +48,7 @@ test("ledger detects record tampering and broken chain links",t=>{
 test("forecast validator rejects malformed vectors and invalid mass",()=>{
   assert.throws(()=>validateForecastArtifact(Buffer.from(JSON.stringify({probabilities:[.5,.5]}))),/100,000/);
   const bad=Array(100000).fill(1/100000);bad[0]=NaN;
-  assert.throws(()=>validateForecastArtifact(Buffer.from(JSON.stringify({probabilities:bad}))),/valid JSON/);
+  assert.throws(()=>validateForecastArtifact(Buffer.from(JSON.stringify({probabilities:bad}))),/finite and nonnegative/);
   const wrong=Array(100000).fill(2/100000);
   assert.throws(()=>validateForecastArtifact(Buffer.from(JSON.stringify({probabilities:wrong}))),/sum to one/);
 });
