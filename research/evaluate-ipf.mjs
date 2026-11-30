@@ -14,7 +14,11 @@ const TOL = 1e-10;
 const STATES = 100000;
 const PAIRS = [];
 for (let i=0;i<5;i++) for(let j=i+1;j<5;j++) PAIRS.push([i,j]);
-const DIGITS = Array.from({length:5},(_,i)=>Array.from({length:10},(_,d)=>d*10**(4-i)));
+// Precompute state digits and pair-cell indices once. This is an exact lookup
+// optimization: it changes no probabilities, update order, or floating-point
+// operation order inside any cell accumulation.
+const STATE_DIGITS = Array.from({length:5},(_,i)=>Uint8Array.from({length:STATES},(_,s)=>Math.floor(s/10**(4-i))%10));
+const STATE_PAIR_CELL = PAIRS.map(([i,j])=>Uint8Array.from({length:STATES},(_,s)=>STATE_DIGITS[i][s]*10+STATE_DIGITS[j][s]));
 const MODELS = ["ipf_pairwise_alpha3000_sweeps35"]; // locked registry; append every explored candidate before testing
 
 function assert(ok,msg){ if(!ok) throw new Error(msg); }
@@ -43,9 +47,9 @@ function parseCSV(s){
 }
 function norm(a){let s=0;for(const x of a)s+=x;assert(Number.isFinite(s)&&s>0,"invalid normalization");for(let i=0;i<a.length;i++)a[i]/=s;}
 function pairIndex(i,j,a,b){return i*100000+j*10000+a*10+b;}
-function marginal2(p,i,j){
-  const m=new Float64Array(100);
-  for(let s=0;s<STATES;s++){const z=s; const a=Math.floor(z/10**(4-i))%10,b=Math.floor(z/10**(4-j))%10;m[a*10+b]+=p[s];}
+function marginal2(p,pairNumber){
+  const m=new Float64Array(100),cell=STATE_PAIR_CELL[pairNumber];
+  for(let s=0;s<STATES;s++)m[cell[s]]+=p[s];
   return m;
 }
 function trainCounts(rows,end){
@@ -65,22 +69,19 @@ function fitIPF(rows,end){
   const p=new Float64Array(STATES);p.fill(1/STATES);
   for(let sweep=0;sweep<SWEEPS;sweep++){
     for(let k=0;k<PAIRS.length;k++){
-      const [i,j]=PAIRS[k], cur=marginal2(p,i,j), q=target[k], ratio=new Float64Array(100);
+      const cur=marginal2(p,k), q=target[k], ratio=new Float64Array(100),cell=STATE_PAIR_CELL[k];
       for(let z=0;z<100;z++){assert(cur[z]>0,"zero current pair marginal");ratio[z]=q[z]/cur[z];}
-      for(let s=0;s<STATES;s++){
-        const a=Math.floor(s/10**(4-i))%10,b=Math.floor(s/10**(4-j))%10;
-        p[s]*=ratio[a*10+b];
-      }
+      for(let s=0;s<STATES;s++)p[s]*=ratio[cell[s]];
       norm(p);
     }
   }
   // Joint-derived marginals are the sole position forecasts.
   const marg=Array.from({length:5},()=>new Float64Array(10));
-  for(let s=0;s<STATES;s++)for(let i=0;i<5;i++)marg[i][Math.floor(s/10**(4-i))%10]+=p[s];
+  for(let s=0;s<STATES;s++)for(let i=0;i<5;i++)marg[i][STATE_DIGITS[i][s]]+=p[s];
   let maxErr=0;
   for(let i=0;i<5;i++)for(let d=0;d<10;d++)maxErr=Math.max(maxErr,Math.abs(marg[i][d]-posTarget[i][d]));
   let pairErr=0;
-  for(let k=0;k<PAIRS.length;k++){const [i,j]=PAIRS[k],got=marginal2(p,i,j);for(let z=0;z<100;z++)pairErr=Math.max(pairErr,Math.abs(got[z]-target[k][z]));}
+  for(let k=0;k<PAIRS.length;k++){const got=marginal2(p,k);for(let z=0;z<100;z++)pairErr=Math.max(pairErr,Math.abs(got[z]-target[k][z]));}
   assert(Math.abs(p.reduce((a,b)=>a+b,0)-1)<1e-12,"joint sum != 1");
   // finite-sweep convergence is measured and reported, not hidden
   return {p,marg,maxPositionMarginalError:maxErr,maxPairMarginalError:pairErr};
