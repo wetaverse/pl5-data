@@ -1,0 +1,30 @@
+# PL5 locked IPF acceptance harness
+
+Run on Node.js 22:
+```bash
+node research/evaluate-ipf.mjs pl5_5digit.csv
+```
+
+The script performs a strictly chronological expanding-window evaluation on the final two non-overlapping 1,000-draw blocks in the archive. Every forecast for draw t is fitted only on rows [0,t). It records a JSON report and never emits a betting pick.
+
+## Fully specified model
+
+For every ordered position pair i<j, estimate a 100-cell smoothed target:
+q_ij(a,b) = (C_ij(a,b) + alpha/100)/(N+alpha), alpha=3000.
+The corresponding univariate target is (C_i(a)+alpha/10)/(N+alpha); all pair targets share these exact univariate margins.
+
+Initialize P(x_1,...,x_5)=10^-5. In lexicographic pair order (1,2),(1,3),...,(4,5), perform 35 complete sweeps. For each pair:
+P_new(x)=P_old(x)*q_ij(x_i,x_j)/M_ij(x_i,x_j),
+where M_ij is the current pair marginal obtained by summing the current joint table over the other three positions. Normalize P after each pair update. All cells are strictly positive from the symmetric Dirichlet smoothing. The final joint table is the forecast; position forecasts are derived only by summing this joint table.
+
+Because 35 sweeps are finite, the script measures and reports maximum absolute errors against all ten pair targets and all five univariate targets. These are diagnostics, not silently assumed to be zero. A consistency error above 1e-10 blocks acceptance.
+
+## Scoring and multiplicity
+
+Primary tests: paired log-loss improvement over uniform for five position marginals and the full joint distribution. Holm correction is applied to all six tests. Brier improvement, top-label calibration, exact five-digit hits, and moving-block-bootstrap 95% intervals are also reported. Bootstrap is circular moving-block, length 20, 2,000 resamples, fixed seed 20261130.
+
+Only one candidate is registered in v1. Any explored candidate or hyperparameter variant must be added to the registry before evaluation; the confirmatory family must then include every model × primary endpoint test. No winner selection on the holdout is allowed. For a formal data-snooping-safe comparison among many candidate models, run a nested prequential selection procedure or a max-statistic block bootstrap on the complete frozen candidate registry; do not report the best candidate's unadjusted p-value.
+
+## Interpretation warning
+
+The final 2,000 archive rows are a retrospective holdout, not a prospective untouched confirmation if they have informed prior design choices. A successful retrospective result is exploratory. A new untouched future 2,000-draw confirmation is still required before any claim of stable predictive advantage. Lottery fairness means all exact five-digit outcomes retain theoretical probability 1/100000.
