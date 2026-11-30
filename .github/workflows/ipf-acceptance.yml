@@ -38,7 +38,7 @@ jobs:
         run: |
           node --test research/evaluate-ipf.test.mjs
           node research/evaluate-higher-order.mjs --self-test
-          node --check research/evaluate-position-marginals.mjs
+          node --check research/evaluate-position-marginals.mjs\n          node --check research/evaluate-positional-transitions.mjs
 
   evaluate:
     if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.run_full_evaluation == true)
@@ -56,7 +56,7 @@ jobs:
         run: node research/evaluate-higher-order.mjs pl5_5digit.csv
       - name: Run independent position-marginal benchmark
         run: node research/evaluate-position-marginals.mjs pl5_5digit.csv
-      - name: Upload position-marginal evaluation report
+      - name: Run positional transition benchmark\n        run: node research/evaluate-positional-transitions.mjs pl5_5digit.csv\n      - name: Upload positional transition evaluation report\n        uses: actions/upload-artifact@v4\n        with:\n          name: pl5-positional-transition-evaluation-${{ github.sha }}\n          path: research/positional-transition-evaluation-report.json\n          if-no-files-found: error\n          retention-days: 90\n      - name: Upload position-marginal evaluation report
         uses: actions/upload-artifact@v4
         with:
           name: pl5-position-marginal-evaluation-${{ github.sha }}
