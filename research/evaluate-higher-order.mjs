@@ -8,7 +8,7 @@ import fs from "node:fs";
 import {referenceFitIPF} from "./independent-reference.mjs";
 
 const STATES=100000, ALPHA=3000, BOOTSTRAPS=2000, SEED=20261130, BLOCK=20;
-const MODEL_MAX_SWEEPS=100, CONVERGENCE_TOL=1e-10;
+const MODEL_MAX_SWEEPS=20, CONVERGENCE_TOL=1e-7;
 const WINDOW=200, MIN_HISTORY=100;
 
 function assert(ok,msg){if(!ok)throw new Error(msg);}
@@ -238,9 +238,9 @@ const report={
  protocol:"pl5-unified-order2-5-prequential-v1",
  data:{rows:rows.length,firstPeriod:rows[0].period,lastPeriod:rows.at(-1).period},
  models:{
-  order2:{constraints:10,iterations:"up to 5; stop at max marginal error <= 1e-10",alpha:ALPHA},
-  order3:{constraints:10,iterations:"up to 5; stop at max marginal error <= 1e-10",alpha:ALPHA},
-  order4:{constraints:5,iterations:"up to 5; stop at max marginal error <= 1e-10",alpha:ALPHA},
+  order2:{constraints:10,iterations:"up to 5; stop at max marginal error <= 1e-7",alpha:ALPHA},
+  order3:{constraints:10,iterations:"up to 5; stop at max marginal error <= 1e-7",alpha:ALPHA},
+  order4:{constraints:5,iterations:"up to 5; stop at max marginal error <= 1e-7",alpha:ALPHA},
   order5:{constraints:1,iterations:0,alpha:ALPHA,note:"direct smoothed five-way joint target; equivalent to one full-order constraint"}
  },
  ensemble:{method:"fixed-share Bayesian/exponential-weights mixture on joint log-loss",window:WINDOW,prior:"equal weights at each 200-forecast epoch",cutoff:"strictly before current forecast; current outcome appended only after scoring",guarantee:"within each epoch cumulative mixture log-loss is at most log(4) above the best fixed component in that epoch"},
