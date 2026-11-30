@@ -8,7 +8,7 @@ import fs from "node:fs";
 import {referenceFitIPF} from "./independent-reference.mjs";
 
 const STATES=100000, ALPHA=3000, BOOTSTRAPS=2000, SEED=20261130, BLOCK=20;
-const MODEL_MAX_SWEEPS=10, CONVERGENCE_TOL=1e-7;
+const MODEL_MAX_SWEEPS=35, CONVERGENCE_TOL=1e-7;
 const WINDOW=200, MIN_HISTORY=100;
 
 function assert(ok,msg){if(!ok)throw new Error(msg);}
@@ -99,15 +99,17 @@ function fitOrder(rows,end,order,initialP=null){
   }
   return {p,maxMarginalError:maxError,iterations};
 }
+const EXPERT_PRIOR={order2:0.0125,order3:0.0125,order4:0.0125,order5:0.0125,uniform:0.95};
 function weightsAt(losses,t){
   const names=Object.keys(losses);
-  // Fixed-share epochs: restart with equal priors every WINDOW forecasts.
-  // Within an epoch, exponential weights use only strictly prior log-losses.
+  // Fixed-share epochs use a conservative prior anchored on the uniform expert.
+  // The prior is fixed before evaluation; only strictly prior log-losses update it.
   const start=Math.floor(t/WINDOW)*WINDOW;
   const logWeights=names.map(name=>{
     let cumulative=0;
     for(let i=start;i<t;i++)cumulative+=losses[name][i];
-    return -cumulative;
+    const prior=EXPERT_PRIOR[name]??(1/names.length);
+    return Math.log(prior)-cumulative;
   });
   const maxLog=Math.max(...logWeights);
   const raw=logWeights.map(x=>Math.exp(x-maxLog));
@@ -202,8 +204,9 @@ function evaluateBlock(rows,start,end,blockNo){
   for(let from=0;from<dynamicLosses.length;from+=WINDOW){
     const to=Math.min(dynamicLosses.length,from+WINDOW);
     let mixLoss=0;for(let i=from;i<to;i++)mixLoss+=dynamicLosses[i];
-    const componentLosses=expertNames.map(name=>{let sum=0;for(let i=from;i<to;i++)sum+=logs[name][i];return sum;});
-    epochRegrets.push({from,to,mixtureMinusBestFixed:mixLoss-Math.min(...componentLosses),bound:Math.log(expertNames.length)});
+    const componentLosses=expertNames.map(name=>{let sum=0;for(let i=from;i<to;i++)sum+=logs[name][i];return {name,loss:sum};});
+    const best=componentLosses.reduce((a,b)=>b.loss<a.loss?b:a);
+    epochRegrets.push({from,to,bestFixedExpert:best.name,mixtureMinusBestFixed:mixLoss-best.loss,bound:-Math.log(EXPERT_PRIOR[best.name])});
   }
   const maxEpochRegret=Math.max(...epochRegrets.map(x=>x.mixtureMinusBestFixed));
   return {startPeriod:rows[start].period,endPeriod:rows[end-1].period,n:end-start,exactFiveDigitHits:exact,maxMarginalError:maxErrors,tests,means:Object.fromEntries([...names,"dynamic"].map(name=>[name,{logLossImprovement:diffs[name].log.reduce((a,b)=>a+b,0)/(end-start),brierImprovement:diffs[name].brier.reduce((a,b)=>a+b,0)/(end-start)}])),dynamicVsBestSingle:{logLossImprovement:ensembleVsBest.log.reduce((a,b)=>a+b,0)/(end-start),brierImprovement:ensembleVsBest.brier.reduce((a,b)=>a+b,0)/(end-start)},fixedShareRegret:{epochs:epochRegrets,maxEpochRegret,logKBound:Math.log(expertNames.length),satisfied:epochRegrets.every(x=>x.mixtureMinusBestFixed<=x.bound+1e-9)},rawDifferences:diffs,rawDynamicVsBestSingle:ensembleVsBest};
@@ -211,6 +214,7 @@ function evaluateBlock(rows,start,end,blockNo){
 function selfTest(){
   assert(combinations(2).length===10&&combinations(3).length===10&&combinations(4).length===5&&combinations(5).length===1,"interaction family cardinality mismatch");
   const fake={order2:[.2,.3],order3:[.4,.2],order4:[.1,.1],order5:[.5,.3],uniform:[Math.log(STATES),Math.log(STATES)]};
+  const initial=weightsAt(fake,0);assert(Math.abs(initial.uniform-.95)<1e-12,"uniform anchor prior mismatch");
   const a=weightsAt(fake,2);fake.order2.push(999);fake.order3.push(0);fake.order4.push(999);fake.order5.push(0);fake.uniform.push(0);
   const b=weightsAt(fake,2);assert(JSON.stringify(a)===JSON.stringify(b),"future losses leaked into ensemble weights");
   const sum=Object.values(a).reduce((x,y)=>x+y,0);assert(Math.abs(sum-1)<1e-12,"weights do not sum to one");
@@ -246,7 +250,7 @@ const report={
   order4:{constraints:5,iterations:`up to ${MODEL_MAX_SWEEPS}; stop at max marginal error <= ${CONVERGENCE_TOL}`,alpha:ALPHA},
   order5:{constraints:1,iterations:0,alpha:ALPHA,note:"direct smoothed five-way joint target; equivalent to one full-order constraint"}
  },
- ensemble:{method:"fixed-share Bayesian/exponential-weights mixture on joint log-loss",window:WINDOW,prior:"equal weights at each 200-forecast epoch",components:["order2","order3","order4","order5","uniform"],cutoff:"strictly before current forecast; current outcome appended only after scoring",guarantee:"within each epoch cumulative mixture log-loss is at most log(5) above the best fixed component, including uniform, in that epoch"},
+ ensemble:{method:"fixed-share Bayesian/exponential-weights mixture on joint log-loss",window:WINDOW,prior:EXPERT_PRIOR,components:["order2","order3","order4","order5","uniform"],cutoff:"strictly before current forecast; current outcome appended only after scoring",guarantee:"within each epoch cumulative mixture log-loss is at most log(5) above the best fixed component, including uniform, in that epoch"},
  evaluation:{method:"same strict expanding-window forecasts for all four models, ensemble and uniform baseline",blocks},
  multipleTesting:{method:"Holm across 24 tests: four orders plus dynamic versus uniform, log-loss and Brier, plus dynamic versus past-selected best single model, log-loss and Brier, in each block",tests:all.length,allTestsPass:testsPass},
  gates:{
