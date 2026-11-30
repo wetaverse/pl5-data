@@ -182,3 +182,78 @@ export function selectByInnerValidation(candidates, folds, evaluate) {
   }).sort((a,b)=>a.meanLoss-b.meanLoss);
   return {selected:results[0].candidate,ranking:results};
 }
+
+/**
+ * Conservative shrinkage toward the uniform joint baseline.
+ * strength=0 returns the empirical/model distribution; strength=1 is uniform.
+ * This is a candidate generator only; strength must be selected in inner OOS folds.
+ */
+export function shrinkJointTowardUniform(probability, strength) {
+  if(!Number.isFinite(strength)||strength<0||strength>1)throw new Error("shrinkage strength must be in [0,1]");
+  const p=normalizeProbability(probability), out=new Float64Array(STATES);
+  const keep=1-strength, uniform=1/STATES;
+  for(let i=0;i<STATES;i++)out[i]=keep*p[i]+strength*uniform;
+  return normalizeProbability(out);
+}
+
+/** Independent-product joint baseline derived from five marginal vectors. */
+export function independentJointFromMarginals(positionMarginals) {
+  if(!Array.isArray(positionMarginals)||positionMarginals.length!==5)throw new Error("five position marginals required");
+  const q=positionMarginals.map(v=>{
+    if(!v||v.length!==10)throw new Error("each position marginal must have ten digits");
+    const x=Float64Array.from(v);
+    if(x.some(z=>!Number.isFinite(z)||z<0))throw new Error("invalid marginal probability");
+    const sum=x.reduce((a,b)=>a+b,0);
+    if(!(sum>0))throw new Error("zero marginal mass");
+    for(let i=0;i<10;i++)x[i]/=sum;
+    return x;
+  });
+  const p=new Float64Array(STATES);
+  for(let s=0;s<STATES;s++){
+    const digits=String(s).padStart(5,"0");
+    let value=1;
+    for(let k=0;k<5;k++)value*=q[k][Number(digits[k])];
+    p[s]=value;
+  }
+  return normalizeProbability(p);
+}
+
+/** Multiclass probability diagnostics; ECE is computed on every digit probability, not only the argmax label. */
+export function multiclassCalibration(predictions, outcomes, bins=10) {
+  if(predictions.length!==outcomes.length||!predictions.length)throw new Error("prediction/outcome lengths must match and be nonempty");
+  const confidence=[],correct=[];
+  for(let t=0;t<predictions.length;t++){
+    const p=predictions[t], y=outcomes[t];
+    if(!p||p.length!==10||!Number.isInteger(y)||y<0||y>9)throw new Error("invalid multiclass calibration row");
+    let sum=0;
+    for(let d=0;d<10;d++){
+      if(!Number.isFinite(p[d])||p[d]<0||p[d]>1)throw new Error("invalid class probability");
+      sum+=p[d];confidence.push(p[d]);correct.push(y===d?1:0);
+    }
+    if(Math.abs(sum-1)>1e-10)throw new Error("class probabilities must sum to one");
+  }
+  return equalMassCalibration(confidence,correct,bins);
+}
+
+/** Proper-score comparison for a single categorical forecast. */
+export function categoricalScores(probability, outcome) {
+  if(!probability||probability.length!==10||!Number.isInteger(outcome)||outcome<0||outcome>9)throw new Error("invalid categorical forecast");
+  let sum=0,brier=0;
+  for(let d=0;d<10;d++){
+    const p=probability[d];
+    if(!Number.isFinite(p)||p<0)throw new Error("invalid categorical probability");
+    sum+=p;
+    const e=p-(d===outcome?1:0);brier+=e*e;
+  }
+  if(Math.abs(sum-1)>1e-10)throw new Error("categorical forecast not normalized");
+  return {logLoss:-Math.log(Math.max(probability[outcome],Number.MIN_VALUE)),brier};
+}
+
+/** Proper-score comparison for a full 100,000-state forecast. */
+export function jointScores(probability, outcomeIndex) {
+  if(!Number.isInteger(outcomeIndex)||outcomeIndex<0||outcomeIndex>=STATES)throw new Error("invalid joint outcome index");
+  const p=normalizeProbability(probability);
+  let squares=0;
+  for(const x of p)squares+=x*x;
+  return {logLoss:-Math.log(Math.max(p[outcomeIndex],Number.MIN_VALUE)),brier:1-2*p[outcomeIndex]+squares};
+}
