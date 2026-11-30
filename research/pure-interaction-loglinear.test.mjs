@@ -1,11 +1,16 @@
 import assert from "node:assert/strict";
 import {PureInteractionLogLinear,PURE_INTERACTION_STATES} from "./pure-interaction-loglinear.mjs";
+import {independentPureInteractionForecast} from "./pure-interaction-independent.mjs";
 const m=new PureInteractionLogLinear();
 for(let i=0;i<1000;i++)m.update(String((i*7919)%100000).padStart(5,"0"));
 const f=m.forecast();
 assert.equal(f.probabilities.length,PURE_INTERACTION_STATES);
 assert.ok(Math.abs(f.sum-1)<1e-10);
 assert.ok(f.probabilities.every(x=>Number.isFinite(x)&&x>0));
+const independent=independentPureInteractionForecast(Array.from({length:1000},(_,i)=>String((i*7919)%100000).padStart(5,"0")));
+let maxReferenceError=0;
+for(let i=0;i<PURE_INTERACTION_STATES;i++)maxReferenceError=Math.max(maxReferenceError,Math.abs(f.probabilities[i]-independent[i]));
+assert.ok(maxReferenceError<1e-12,"independent full-vector reference mismatch: "+maxReferenceError);
 const d=m.diagnostics();
 for(const x of Object.values(d.terms))assert.ok(x.maxZeroSumError<1e-10);
 const before=m.score("01234");
