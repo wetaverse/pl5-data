@@ -39,6 +39,8 @@ jobs:
           node --test research/evaluate-ipf.test.mjs research/advanced-validation.test.mjs research/forecast-ledger.test.mjs
           node research/evaluate-higher-order.mjs --self-test
           node research/bayesian-subset-ensemble.test.mjs
+          node research/pure-interaction-loglinear.test.mjs
+          node --check research/evaluate-pure-interaction.mjs
           node research/run-all.mjs --self-test
           node --check research/evaluate-position-marginals.mjs
           node --check research/evaluate-positional-transitions.mjs
@@ -59,6 +61,15 @@ jobs:
         run: node research/evaluate-higher-order.mjs pl5_5digit.csv
       - name: Run independent position-marginal benchmark
         run: node research/evaluate-position-marginals.mjs pl5_5digit.csv
+      - name: Run hierarchical pure-interaction evaluation
+        run: node research/evaluate-pure-interaction.mjs pl5_5digit.csv
+      - name: Upload pure-interaction evaluation report
+        uses: actions/upload-artifact@v4
+        with:
+          name: pl5-pure-interaction-evaluation-${{ github.sha }}
+          path: research/pure-interaction-evaluation.json
+          if-no-files-found: error
+          retention-days: 90
       - name: Run Bayesian subset ensemble evaluation
         run: node research/evaluate-bayesian-subset.mjs pl5_5digit.csv
       - name: Upload Bayesian subset evaluation report
