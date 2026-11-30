@@ -11,8 +11,7 @@ For each forecast origin, the model is refit using only rows strictly earlier th
 - Order 4: all 5 ordered-position quadruples.
 - Order 5: the full five-position joint distribution.
 
-Each interaction target is smoothed with a symmetric Dirichlet prior of total strength alpha=3000:
-`target[cell] = (count[cell] + alpha / numberOfCells) / (trainingRows + alpha)`
+Each interaction target is smoothed with a symmetric Dirichlet prior of 30 pseudo-counts per cell (total strength scales with the state-space size): `alpha_k = 30 * 10^k` for order k, and `target[cell] = (count[cell] + 30) / (trainingRows + 30 * 10^k)`. This prevents the per-cell prior from collapsing by a factor of ten at every increase in interaction order.
 
 For orders 2–4, generalized IPF starts from a uniform 100,000-cell joint distribution at the first forecast and warm-starts each subsequent forecast from the preceding forecast's fitted joint distribution and applies constraints in lexicographic subset order. Each forecast permits at most 35 complete sweeps; it stops early only when the maximum absolute fitted-marginal error is <= 1e-7. The maximum residual is reported. A forecast family that does not meet the convergence gate is not eligible for acceptance. Order 5 is the direct smoothed full-joint target, equivalent to fitting its single full-order constraint exactly.
 
