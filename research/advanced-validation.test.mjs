@@ -132,6 +132,16 @@ test("log-domain higher-order IPF converges on compatible triple target",()=>{
   assert.equal(fit.underflowCells,0);
 });
 
+test("log-domain IPF stops immediately after convergence and reports actual sweeps",()=>{
+  const target=new Float64Array(1000);target.fill(.001);
+  const fit=fitHigherOrderIPFLog([{positions:[0,1,2],target}],{iterations:35,tolerance:1e-10});
+  assert.equal(fit.converged,true);
+  assert.equal(fit.iterations,1);
+  assert.equal(fit.maxMarginalErrorByIteration.length,1);
+  assert.throws(()=>fitHigherOrderIPFLog([{positions:[0,1,2],target}],{iterations:35,tolerance:0}));
+  assert.throws(()=>fitHigherOrderIPFLog([{positions:[0,1,2],target}],{iterations:35,tolerance:NaN}));
+});
+
 test("log-domain IPF reports incompatible constraints instead of claiming convergence",()=>{
   const pair=new Float64Array(100);pair.fill(.01);
   const triple=new Float64Array(1000);triple.fill(.001);
