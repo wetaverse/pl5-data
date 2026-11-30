@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import {spawnSync} from "node:child_process";
+import "./advanced-validation.test.mjs";
 
 test("locked evaluation rejects malformed five-digit data and gaps",()=>{
   const bad="period,date,winningNumber\n2026001,2026-01-01,01234\n2026003,2026-01-03,12345\n";
