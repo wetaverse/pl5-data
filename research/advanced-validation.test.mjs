@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {normalizeProbability,marginal,referenceMarginal,equalMassCalibration,dynamicWeights,nestedChronologicalFolds,fitHigherOrderIPF,STATES} from "./advanced-validation.mjs";
+import {normalizeProbability,marginal,referenceMarginal,equalMassCalibration,dynamicWeights,nestedChronologicalFolds,fitHigherOrderIPF,blendJointModels,ablationSummary,robustnessSummary,selectByInnerValidation,STATES} from "./advanced-validation.mjs";
 
 test("normalization rejects zero, negative, NaN and infinite mass",()=>{
   assert.throws(()=>normalizeProbability(new Float64Array(STATES)));
@@ -69,4 +69,28 @@ test("higher-order IPF rejects zero cells and malformed target distributions",()
   assert.throws(()=>fitHigherOrderIPF([{positions:[0,1,2],target}]));
   const bad=new Float64Array(1000);bad.fill(.001);bad[0]=.002;
   assert.throws(()=>fitHigherOrderIPF([{positions:[0,1,2],target:bad}]));
+});
+
+test("joint ensemble preserves normalization and exact weighted mixture",()=>{
+  const a=new Float64Array(STATES),b=new Float64Array(STATES);a.fill(1/STATES);b.fill(1/STATES);a[0]+=.001;a[1]-=.001;
+  const pa=normalizeProbability(a),pb=normalizeProbability(b);
+  const p=blendJointModels({a:pa,b:pb},{a:.7,b:.3});
+  assert.ok(Math.abs(p.reduce((x,y)=>x+y,0)-1)<1e-12);
+  assert.ok(Math.abs(p[0]-(.7*pa[0]+.3*pb[0]))<1e-15);
+  assert.throws(()=>blendJointModels({a:pa,b:pb},{a:.6,b:.3}));
+});
+
+test("ablation and robustness diagnostics expose negative contributions and drift",()=>{
+  const a=ablationSummary(.8,{withoutHigherOrder:.9,withoutEnsemble:.7});
+  assert.equal(a.withoutHigherOrder.helps,true);
+  assert.equal(a.withoutEnsemble.helps,false);
+  const r=robustnessSummary(.8,[{name:"short-window",loss:.95},{name:"shifted",loss:1.1}]);
+  assert.equal(r.worstAbsoluteDelta,.30000000000000004);
+});
+
+test("nested candidate selection uses validation folds only",()=>{
+  const folds=[{id:1},{id:2},{id:3}];
+  const r=selectByInnerValidation([{alpha:10},{alpha:100}],folds,(candidate,fold)=>candidate.alpha===10?.2+fold.id*.001:.3);
+  assert.equal(r.selected.alpha,10);
+  assert.equal(r.ranking.length,2);
 });
