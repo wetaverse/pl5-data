@@ -3,7 +3,7 @@ export function independentPureInteractionForecast(outcomes,{alpha=30,tau=[0,100
   const n=outcomes.length;
   if(!n)throw new Error("reference requires observations");
   const digits=outcomes.map(v=>String(v).padStart(5,"0").split("").map(Number));
-  if(digits.some(d=>d.length!==5||d.some(x=>x<0||x>9)))throw new Error("invalid outcome");
+  if(digits.some(d=>d.length!==5||d.some(x=>!Number.isInteger(x)||x<0||x>9)))throw new Error("invalid outcome");
   const terms=[];
   for(let mask=1;mask<32;mask++){
     const pos=[];for(let p=0;p<5;p++)if(mask&(1<<p))pos.push(p);
