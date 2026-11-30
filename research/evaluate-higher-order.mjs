@@ -67,7 +67,15 @@ function normalize(p){
 }
 function fitOrder(rows,end,order,initialP=null){
   const specs=FAMILIES[order],targets=buildTargets(rows,end,order);
-  if(order===5)return {p:targets[0],maxMarginalError:0,iterations:0};
+  for(let k=0;k<targets.length;k++){
+    let total=0;
+    for(const x of targets[k]){
+      assert(Number.isFinite(x)&&x>0,"invalid target marginal for order "+order);
+      total+=x;
+    }
+    assert(Math.abs(total-1)<=1e-12,"target marginal is not normalized for order "+order);
+  }
+  if(order===5)return {p:targets[0],maxMarginalError:0,iterations:0,converged:true};
   const p=initialP?new Float64Array(initialP):new Float64Array(STATES);if(!initialP)p.fill(1/STATES);
   const maxSweeps=MODEL_MAX_SWEEPS;
   let maxError=Infinity,iterations=0;
