@@ -20,6 +20,9 @@ test("prospective ledger freezes a valid 100,000-state forecast and verifies its
   const f=fixture(t);
   const drawAt=new Date(Date.now()+3600000).toISOString();\n  const result=appendFrozenForecast({...f,period:"2026002",drawAt});
   assert.equal(result.entries,1);
+  const frozen=JSON.parse(fs.readFileSync(f.ledgerPath,"utf8"));
+  assert.ok(Date.parse(frozen.frozenAt)<=Date.now());
+  assert.ok(Date.parse(frozen.frozenAt)<Date.parse(drawAt));
   assert.equal(verifyLedgerText(fs.readFileSync(f.ledgerPath,"utf8")).valid,true);
 });
 
