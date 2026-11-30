@@ -42,7 +42,7 @@ for(let b=0;b<2;b++){
     minExpertWeight:Math.min(...weights),maxExpertWeight:Math.max(...weights),finalExpertWeight:1/(1+Math.exp(-Math.max(-700,Math.min(700,logOdds))))}});
 }
 const report={protocol:"pl5-hierarchical-pure-interaction-loglinear-v2-bayesian-guard",
- provenance:{dataFile:file,dataSha256:sha(bytes),sourceSha256:sha(fs.readFileSync(new URL("./pure-interaction-loglinear.mjs",import.meta.url))),evaluatorSha256:sha(fs.readFileSync(new URL(import.meta.url))),node:process.version},
+ provenance:{dataFile:file,dataSha256:sha(bytes),sourceSha256:sha(fs.readFileSync(new URL("./pure-interaction-loglinear.mjs",import.meta.url))),scoringSourceSha256:sha(fs.readFileSync(new URL("./pure-interaction-scoring.mjs",import.meta.url))),independentReferenceSha256:sha(fs.readFileSync(new URL("./pure-interaction-independent.mjs",import.meta.url))),evaluatorSha256:sha(fs.readFileSync(new URL(import.meta.url))),node:process.version},
  data:{rows:rows.length,warmup,firstPeriod:rows[0].period,lastPeriod:rows.at(-1).period},
  model:{type:"hierarchical log-linear pure interactions; subset log-marginal centered along each included axis; orders 1-5; Dirichlet smoothing alpha/cell=30; order shrinkage tau=[100,500,2500,12000,60000]",fullJointStates:100000,
   guard:"prequential Bayesian mixture with uniform expert; initial interaction prior 1%; posterior weight updated only after observing each outcome; cumulative log-loss regret bound log(100)=4.6052 nats against uniform"},
