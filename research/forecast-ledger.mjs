@@ -38,15 +38,19 @@ export function verifyLedgerText(text) {
   let previous = "GENESIS";
   const periods = new Set();
   const entries = [];
+  let previousPeriod = null, previousDrawAt = null, previousFrozenAt = null;
   for (let i = 0; i < lines.length; i++) {
     let e;
     try { e = JSON.parse(lines[i]); } catch { fail("invalid ledger JSON at line " + (i + 1)); }
     if (e.schema !== "pl5-forecast-ledger-v1" || e.previousEntryHash !== previous) fail("broken ledger chain at line " + (i + 1));
-    if (!/^\d{7}$/.test(e.period) || periods.has(e.period)) fail("invalid or duplicate forecast period at line " + (i + 1));
+    if (!/^\d{7}$/.test(e.period) || periods.has(e.period) || (previousPeriod && e.period <= previousPeriod)) fail("invalid, duplicate, or non-increasing forecast period at line " + (i + 1));
     if (iso(e.frozenAt) !== e.frozenAt || iso(e.drawAt) !== e.drawAt || Date.parse(e.frozenAt) >= Date.parse(e.drawAt)) fail("forecast was not frozen before draw at line " + (i + 1));
+    if (previousDrawAt && Date.parse(e.drawAt) <= Date.parse(previousDrawAt)) fail("draw times must increase at line " + (i + 1));
+    if (previousFrozenAt && Date.parse(e.frozenAt) < Date.parse(previousFrozenAt)) fail("freeze timestamps must not move backwards at line " + (i + 1));
     for (const key of ["forecastSha256", "inputDataSha256", "modelCodeSha256"]) if (!/^[a-f0-9]{64}$/.test(e[key])) fail("invalid " + key + " at line " + (i + 1));
     if (entryHash(e) !== e.entryHash) fail("entry hash mismatch at line " + (i + 1));
     previous = e.entryHash; periods.add(e.period); entries.push(e);
+    previousPeriod = e.period; previousDrawAt = e.drawAt; previousFrozenAt = e.frozenAt;
   }
   return { valid: true, entries: entries.length, periods: [...periods], lastEntryHash: previous };
 }
@@ -56,12 +60,18 @@ export function appendFrozenForecast({ ledgerPath, forecastPath, period, drawAt,
   if (Date.parse(frozen) >= Date.parse(draw)) fail("forecast must be frozen strictly before draw time");
   const forecastBytes = fs.readFileSync(forecastPath);
   const forecastCheck = validateForecastArtifact(forecastBytes);
-  const inputDataSha256 = sha256(fs.readFileSync(dataPath));
+  const dataBytes = fs.readFileSync(dataPath);
+  const dataLines = dataBytes.toString("utf8").trim().split(/\r?\n/);
+  if (dataLines[0] !== "period,date,winningNumber" || dataLines.length < 2) fail("training data CSV is missing or has an invalid schema");
+  const lastData = dataLines[dataLines.length - 1].split(",");
+  if (lastData.length !== 3 || !/^\d{7}$/.test(lastData[0]) || lastData[0] >= period) fail("training data must end strictly before the forecast period");
+  const inputDataSha256 = sha256(dataBytes);
   const modelCodeSha256 = sha256(fs.readFileSync(modelPath));
   const prior = fs.existsSync(ledgerPath) ? fs.readFileSync(ledgerPath, "utf8") : "";
   const verified = verifyLedgerText(prior);
   if (prior && !prior.endsWith("\n")) fail("existing ledger must end with newline");
   if (verified.periods.includes(period)) fail("period already frozen; entries cannot be overwritten");
+  if (verified.periods.length && period <= verified.periods[verified.periods.length - 1]) fail("new forecast period must follow the existing ledger");
   const body = {
     schema: "pl5-forecast-ledger-v1", period, frozenAt: frozen, drawAt: draw,
     forecastSha256: sha256(forecastBytes), inputDataSha256, modelCodeSha256,
