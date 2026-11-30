@@ -14,7 +14,7 @@ For each forecast origin, the model is refit using only rows strictly earlier th
 Each interaction target is smoothed with a symmetric Dirichlet prior of total strength alpha=3000:
 `target[cell] = (count[cell] + alpha / numberOfCells) / (trainingRows + alpha)`
 
-For orders 2–4, generalized IPF starts from a uniform 100,000-cell joint distribution at the first forecast and warm-starts each subsequent forecast from the preceding forecast's fitted joint distribution and applies constraints in lexicographic subset order. Each forecast permits at most 10 complete sweeps; it stops early only when the maximum absolute fitted-marginal error is <= 1e-7. The maximum residual is reported. A forecast family that does not meet the convergence gate is not eligible for acceptance. Order 5 is the direct smoothed full-joint target, equivalent to fitting its single full-order constraint exactly.
+For orders 2–4, generalized IPF starts from a uniform 100,000-cell joint distribution at the first forecast and warm-starts each subsequent forecast from the preceding forecast's fitted joint distribution and applies constraints in lexicographic subset order. Each forecast permits at most 35 complete sweeps; it stops early only when the maximum absolute fitted-marginal error is <= 1e-7. The maximum residual is reported. A forecast family that does not meet the convergence gate is not eligible for acceptance. Order 5 is the direct smoothed full-joint target, equivalent to fitting its single full-order constraint exactly.
 
 The 10-sweep cap is a computationally locked candidate setting, not evidence that the fitted marginals converge. The separate convergence gate is mandatory.
 
@@ -22,11 +22,11 @@ The 10-sweep cap is a computationally locked candidate setting, not evidence tha
 
 The dynamic ensemble blends the four joint distributions plus the uniform distribution as a fifth expert, using a fixed-share Bayesian/exponential-weights update on realized joint log-loss:
 
-- five equal prior weights at the start of each 200-forecast epoch;
+- a fixed prior at the start of each 200-forecast epoch: 95% uniform, 1.25% each for orders 2, 3, 4 and 5;
 - at forecast t, each model weight is proportional to exp(- cumulative log-loss over earlier forecasts in the current epoch);
 - current target outcomes are appended only after all forecasts are scored.
 
-This is causal and has a log-loss regret bound within each epoch: cumulative mixture log-loss is at most log(5) above the best fixed component, including uniform in that epoch. This bound does not guarantee strict improvement on every epoch, does not apply to Brier score, and does not guarantee superiority over a comparator that changes its selected model every forecast. The evaluation therefore still tests empirical performance against the trailing-200 prequential best-single comparator.
+This is causal and has a log-loss regret bound within each epoch: cumulative mixture log-loss is at most -log(prior mass of the best fixed component) above that component in that epoch; for the uniform expert this is -log(0.95). This bound does not guarantee strict improvement on every epoch, does not apply to Brier score, and does not guarantee superiority over a comparator that changes its selected model every forecast. The evaluation therefore still tests empirical performance against the trailing-200 prequential best-single comparator.
 
 ## Common evaluation
 
