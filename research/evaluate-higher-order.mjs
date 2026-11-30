@@ -263,7 +263,10 @@ function selfTest(){
       assert(maxDifference<5e-11,"independent dataset-"+datasetIndex+" order-"+order+" fit mismatch: "+maxDifference);
     }
   }
-  console.log("PASS: interaction families, causal weights, normalization and independent order-2-to-5 reproduction across structured and seeded-random datasets");
+  const calibrationCheck=topLabelCalibration([.1,.2,.3,.4,.5,.6,.7,.8,.9,1],[false,false,false,false,false,true,true,true,true,true],5);
+  assert(calibrationCheck.observations===10&&calibrationCheck.bins.reduce((n,b)=>n+b.n,0)===10,"top-label calibration dropped observations");
+  assert(calibrationCheck.ece>=0&&calibrationCheck.ece<=1,"top-label ECE outside [0,1]");
+  console.log("PASS: interaction families, causal weights, normalization, independent order-2-to-5 reproduction and top-label calibration diagnostics");
 }
 if(process.argv[2]==="--self-test"){selfTest();process.exit(0);}
 const file=process.argv[2]||"pl5_5digit.csv",rows=parseCSV(fs.readFileSync(file,"utf8"));
