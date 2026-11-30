@@ -47,3 +47,15 @@ node research/run-all.mjs --full pl5_5digit.csv
 ```
 
 The Bayesian subset ensemble is implemented in `bayesian-subset-ensemble.mjs` and evaluated by `evaluate-bayesian-subset.mjs`. It is a sequential mixture of 31 proper full-joint subset experts plus a uniform expert. It is **not** a pure interaction decomposition; its results remain exploratory until full candidate-search correction, independent forecast reproduction, and prospective confirmation are complete.
+
+
+## Hierarchical pure-interaction model
+
+`pure-interaction-loglinear.mjs` implements a separate hierarchical log-linear model. For every non-empty subset of digit positions, it estimates the smoothed log marginal and applies the centering operator along every included axis. This removes all lower-order components, leaving a zero-sum pure interaction term for that exact subset. The five orders are combined additively in log space, with stronger predeclared shrinkage for higher orders, then normalized over all 100,000 outcomes. It is evaluated strictly prequentially in two disjoint 1,000-draw blocks by `evaluate-pure-interaction.mjs`. It remains exploratory until inferential multiplicity correction, independent full-vector reproduction and prospective confirmation pass.
+
+Run its deterministic checks and evaluation:
+
+```bash
+node research/pure-interaction-loglinear.test.mjs
+node research/evaluate-pure-interaction.mjs pl5_5digit.csv
+```
