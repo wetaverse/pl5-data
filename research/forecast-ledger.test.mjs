@@ -18,19 +18,19 @@ function fixture(t) {
 
 test("prospective ledger freezes a valid 100,000-state forecast and verifies its hash chain",t=>{
   const f=fixture(t);
-  const result=appendFrozenForecast({...f,period:"2026002",drawAt:"2026-01-02T12:00:00.000Z",frozenAt:"2026-01-02T11:59:00.000Z"});
+  const drawAt=new Date(Date.now()+3600000).toISOString();\n  const result=appendFrozenForecast({...f,period:"2026002",drawAt});
   assert.equal(result.entries,1);
   assert.equal(verifyLedgerText(fs.readFileSync(f.ledgerPath,"utf8")).valid,true);
 });
 
 test("ledger rejects a forecast frozen at or after draw time",t=>{
   const f=fixture(t);
-  assert.throws(()=>appendFrozenForecast({...f,period:"2026002",drawAt:"2026-01-02T12:00:00.000Z",frozenAt:"2026-01-02T12:00:00.000Z"}),/strictly before/);
+  assert.throws(()=>appendFrozenForecast({...f,period:"2026002",drawAt:new Date().toISOString()}),/strictly before/);
   assert.equal(fs.existsSync(f.ledgerPath),false);
 });
 
 test("ledger rejects duplicate periods and does not overwrite a frozen record",t=>{
-  const f=fixture(t),args={...f,period:"2026002",drawAt:"2026-01-02T12:00:00.000Z",frozenAt:"2026-01-02T11:59:00.000Z"};
+  const f=fixture(t),args={...f,period:"2026002",drawAt:new Date(Date.now()+3600000).toISOString()};
   appendFrozenForecast(args);
   const before=fs.readFileSync(f.ledgerPath,"utf8");
   assert.throws(()=>appendFrozenForecast(args),/already frozen/);
@@ -39,7 +39,7 @@ test("ledger rejects duplicate periods and does not overwrite a frozen record",t
 
 test("ledger detects record tampering and broken chain links",t=>{
   const f=fixture(t);
-  appendFrozenForecast({...f,period:"2026002",drawAt:"2026-01-02T12:00:00.000Z",frozenAt:"2026-01-02T11:59:00.000Z"});
+  appendFrozenForecast({...f,period:"2026002",drawAt:new Date(Date.now()+3600000).toISOString()});
   const original=fs.readFileSync(f.ledgerPath,"utf8"),entry=JSON.parse(original);
   entry.period="2026003";
   assert.throws(()=>verifyLedgerText(JSON.stringify(entry)+"\n"),/entry hash mismatch/);
