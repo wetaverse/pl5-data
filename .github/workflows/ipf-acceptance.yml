@@ -35,7 +35,9 @@ jobs:
         with:
           node-version: "22"
       - name: Validate harness
-        run: node --test research/evaluate-ipf.test.mjs
+        run: |
+          node --test research/evaluate-ipf.test.mjs
+          node research/evaluate-higher-order.mjs --self-test
 
   evaluate:
     if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.run_full_evaluation == true)
