@@ -5,6 +5,7 @@
  * Node 22, no dependencies.
  */
 import fs from "node:fs";
+import {referenceFitIPF} from "./independent-reference.mjs";
 
 const STATES=100000, ALPHA=3000, BOOTSTRAPS=2000, SEED=20261130, BLOCK=20;
 const MODEL_MAX_SWEEPS=5, CONVERGENCE_TOL=1e-10;
@@ -205,8 +206,13 @@ function selfTest(){
     const fit=fitOrder(rows,rows.length,order);
     let mass=0;for(const x of fit.p){assert(Number.isFinite(x)&&x>=0,"invalid fitted probability");mass+=x;}
     assert(Math.abs(mass-1)<1e-10,"fitted joint does not normalize for order "+order);
+    const targets=buildTargets(rows,rows.length,order);
+    const constraints=FAMILIES[order].map((spec,i)=>({positions:spec.positions,target:targets[i]}));
+    const independent=order===5?Array.from(targets[0]):referenceFitIPF(constraints,{iterations:fit.iterations});
+    let maxDifference=0;for(let state=0;state<STATES;state++)maxDifference=Math.max(maxDifference,Math.abs(fit.p[state]-independent[state]));
+    assert(maxDifference<5e-11,"independent order-"+order+" fit mismatch: "+maxDifference);
   }
-  console.log("PASS: interaction family sizes, causal ensemble weights, normalization and order-2-to-5 fits");
+  console.log("PASS: interaction families, causal weights, normalization and independent order-2-to-5 fit reproduction");
 }
 if(process.argv[2]==="--self-test"){selfTest();process.exit(0);}
 const file=process.argv[2]||"pl5_5digit.csv",rows=parseCSV(fs.readFileSync(file,"utf8"));
