@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import crypto from "node:crypto";
 import {PureInteractionLogLinear} from "./pure-interaction-loglinear.mjs";
+import {UNIFORM_P,brierImprovement,mixtureBrierImprovement} from "./pure-interaction-scoring.mjs";
 function assert(x,m){if(!x)throw new Error(m);}
 function parse(s){
  const lines=s.trim().split(/\r?\n/);assert(lines[0]==="period,date,winningNumber","CSV header mismatch");
@@ -24,16 +25,13 @@ const blocks=[];
 for(let b=0;b<2;b++){
  const start=warmup+b*1000,end=start+1000,raw=[],guarded=[],rawBrier=[],guardedBrier=[],weights=[],rawPositive=[];
  for(let t=start;t<end;t++){
-  const actual=Number(rows[t].number),f=model.forecast(),pm=f.probabilities[actual],pu=1/100000;
+  const actual=Number(rows[t].number),f=model.forecast(),pm=f.probabilities[actual],pu=UNIFORM_P;
   const w=1/(1+Math.exp(-Math.max(-700,Math.min(700,logOdds))));
   const pMix=(1-w)*pu+w*pm;
   raw.push(Math.log(pm/pu));guarded.push(Math.log(pMix/pu));weights.push(w);rawPositive.push(pm>pu);
-  rawBrier.push((1-pu)-(1-2*pm+f.squares));
-  // Improvement is baseline Brier minus model Brier (positive is better).
-  // Mixture Brier requires full vector; compute its squared norm analytically.
-  const sumP2=(1-w)*(1-w)*pu+2*w*(1-w)*pu+w*w*f.squares;
-  const mixBrier=1-2*pMix+sumP2;
-  guardedBrier.push((1-pu)-mixBrier);
+  rawBrier.push(brierImprovement(pm,f.squares));
+  // Shared tested primitive computes baseline-minus-model Brier (positive is better).
+  guardedBrier.push(mixtureBrierImprovement(w,pm,f.squares));
   logOdds+=Math.log(pm/pu);
   if(!Number.isFinite(logOdds))logOdds=logOdds>0?700:-700;
   model.update(rows[t].number);
