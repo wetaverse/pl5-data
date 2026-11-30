@@ -28,3 +28,22 @@ Only one candidate is registered in v1. Because the full historical list of prev
 ## Interpretation warning
 
 The final 2,000 archive rows are a retrospective holdout, not a prospective untouched confirmation if they have informed prior design choices. A successful retrospective result is exploratory. A new untouched future 2,000-draw confirmation is still required before any claim of stable predictive advantage. Lottery fairness means all exact five-digit outcomes retain theoretical probability 1/100000.
+
+
+## Reproducible unified runner and Bayesian subset model
+
+The existing research branch is `validation/pl5-acceptance-harness`. It contains the locked pairwise IPF evaluator, order-2-to-5 prequential evaluator, independent reference implementation, forecast ledger, and statistical recheck. The root `main` branch is the live data archive and does not currently contain the research directory.
+
+Run the committed integrity checks with Node.js 22:
+
+```bash
+node research/run-all.mjs --self-test
+```
+
+Run the complete retrospective suite (this can be computationally expensive):
+
+```bash
+node research/run-all.mjs --full pl5_5digit.csv
+```
+
+The Bayesian subset ensemble is implemented in `bayesian-subset-ensemble.mjs` and evaluated by `evaluate-bayesian-subset.mjs`. It is a sequential mixture of 31 proper full-joint subset experts plus a uniform expert. It is **not** a pure interaction decomposition; its results remain exploratory until full candidate-search correction, independent forecast reproduction, and prospective confirmation are complete.
