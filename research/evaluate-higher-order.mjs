@@ -169,6 +169,7 @@ function evaluateBlock(rows,start,end,blockNo){
     const localIndex=t-start;
     const uniformLog=Math.log(STATES),uniformBrier=1-1/STATES;
     models.uniform=new Float64Array(STATES);models.uniform.fill(1/STATES);
+    const bestPrior=bestSingle(logs,localIndex);
     const w=weightsAt(logs,localIndex),mix=blend(models,w),actual=Number(rows[t].number);
     const scores={uniform:{logLoss:uniformLog,brier:uniformBrier}};
     for(const name of names){
@@ -182,7 +183,6 @@ function evaluateBlock(rows,start,end,blockNo){
     logs.uniform.push(uniformLog);
     const dyn=jointScore(mix,actual);dynamicLosses.push(dyn.logLoss);diffs.dynamic.log.push(uniformLog-dyn.logLoss);diffs.dynamic.brier.push(uniformBrier-dyn.brier);
     let dynTop=0;for(let s=1;s<STATES;s++)if(mix[s]>mix[dynTop])dynTop=s;if(dynTop===actual)exact.dynamic++;
-    const bestPrior=bestSingle(logs,localIndex);
     const bestScore=scores[bestPrior];
     ensembleVsBest.log.push(bestScore.logLoss-dyn.logLoss);
     ensembleVsBest.brier.push(bestScore.brier-dyn.brier);
