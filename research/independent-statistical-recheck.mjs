@@ -22,19 +22,25 @@ function quantile(sorted,p){
 function independentlyBootstrap(values,seed){
   assert(Array.isArray(values)&&values.length===1000,"each raw OOS vector must contain exactly 1,000 draws");
   let mean=0;for(const x of values){assert(Number.isFinite(x),"non-finite per-draw score");mean+=x;}mean/=values.length;
-  const rng=random(seed),boot=new Array(B);
+  const rng=random(seed),boot=new Array(B),nullBoot=new Array(B);
+  const centered=values.map(x=>x-mean);
   for(let b=0;b<B;b++){
-    let sum=0,n=0;
+    let sum=0,nullSum=0,n=0;
     while(n<values.length){
       const start=Math.floor(rng()*values.length),take=Math.min(BLOCK,values.length-n);
-      for(let j=0;j<take;j++)sum+=values[(start+j)%values.length];
+      for(let j=0;j<take;j++){
+        const idx=(start+j)%values.length;
+        sum+=values[idx];
+        nullSum+=centered[idx];
+      }
       n+=take;
     }
     boot[b]=sum/values.length;
+    nullBoot[b]=nullSum/values.length;
   }
-  boot.sort((a,b)=>a-b);
-  let tail=0;for(const x of boot)if(Math.abs(x-mean)>=Math.abs(mean))tail++;
-  return {mean,ci95:[quantile(boot,.025),quantile(boot,.975)],p:(tail+1)/(B+1),resamples:B,blockLength:BLOCK};
+  const sorted=boot.slice().sort((a,b)=>a-b);
+  let tail=0;for(const x of nullBoot)if(Math.abs(x)>=Math.abs(mean))tail++;
+  return {mean,ci95:[quantile(sorted,.025),quantile(sorted,.975)],p:(tail+1)/(B+1),resamples:B,blockLength:BLOCK,pValueMethod:"two-sided centered circular moving-block bootstrap under zero-mean null"};
 }
 function holm(rows){
   const sorted=rows.map((x,i)=>({...x,idx:i})).sort((a,b)=>a.p-b.p);
