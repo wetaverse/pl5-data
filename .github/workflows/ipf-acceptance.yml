@@ -60,3 +60,12 @@ jobs:
           path: research/higher-order-evaluation-report.json
           if-no-files-found: error
           retention-days: 90
+      - name: Independently recheck per-draw inference
+        run: node research/independent-statistical-recheck.mjs
+      - name: Upload independent statistical recheck
+        uses: actions/upload-artifact@v4
+        with:
+          name: pl5-independent-statistical-recheck-${{ github.sha }}
+          path: research/independent-statistical-recheck.json
+          if-no-files-found: error
+          retention-days: 90
