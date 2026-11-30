@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {normalizeProbability,marginal,referenceMarginal,equalMassCalibration,dynamicWeights,nestedChronologicalFolds,fitHigherOrderIPF,blendJointModels,ablationSummary,robustnessSummary,selectByInnerValidation,STATES} from "./advanced-validation.mjs";
+import {normalizeProbability,marginal,referenceMarginal,equalMassCalibration,dynamicWeights,nestedChronologicalFolds,fitHigherOrderIPF,blendJointModels,ablationSummary,robustnessSummary,selectByInnerValidation,shrinkJointTowardUniform,independentJointFromMarginals,multiclassCalibration,categoricalScores,jointScores,STATES} from "./advanced-validation.mjs";
 
 test("normalization rejects zero, negative, NaN and infinite mass",()=>{
   assert.throws(()=>normalizeProbability(new Float64Array(STATES)));
@@ -93,4 +93,31 @@ test("nested candidate selection uses validation folds only",()=>{
   const r=selectByInnerValidation([{alpha:10},{alpha:100}],folds,(candidate,fold)=>candidate.alpha===10?.2+fold.id*.001:.3);
   assert.equal(r.selected.alpha,10);
   assert.equal(r.ranking.length,2);
+});
+
+test("uniform shrinkage is normalized, bounded and reaches exact uniform baseline",()=>{
+  const p=new Float64Array(STATES);p[0]=.5;p.fill(.5/(STATES-1),1);
+  const q=shrinkJointTowardUniform(p,1);
+  assert.ok(Math.abs(q.reduce((a,b)=>a+b,0)-1)<1e-12);
+  assert.ok(q.every(x=>Math.abs(x-1/STATES)<1e-15));
+  assert.throws(()=>shrinkJointTowardUniform(p,1.1));
+});
+
+test("independent product baseline preserves each supplied marginal",()=>{
+  const m=Array.from({length:5},()=>Float64Array.from({length:10},(_,i)=>(i+1)/55));
+  const p=independentJointFromMarginals(m);
+  for(let pos=0;pos<5;pos++){
+    const got=marginal(p,[pos]);
+    for(let d=0;d<10;d++)assert.ok(Math.abs(got[d]-m[pos][d])<1e-12);
+  }
+});
+
+test("multiclass calibration and proper scores validate full probability vectors",()=>{
+  const p=[.1,.1,.1,.1,.1,.1,.1,.1,.1,.1];
+  const c=multiclassCalibration([p,p],[0,9],5);
+  assert.ok(c.ece>=0&&c.ece<=1);
+  assert.ok(Math.abs(categoricalScores(p,0).logLoss-Math.log(10))<1e-12);
+  const joint=new Float64Array(STATES);joint.fill(1/STATES);
+  assert.ok(Math.abs(jointScores(joint,0).logLoss-Math.log(STATES))<1e-12);
+  assert.throws(()=>multiclassCalibration([[.2,.2],[.5,.5]],[0,1]));
 });
