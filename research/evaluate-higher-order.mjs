@@ -160,8 +160,24 @@ function holm(tests){
   for(let i=0;i<sorted.length;i++){prev=Math.max(prev,Math.min(1,(sorted.length-i)*sorted[i].p));sorted[i].holm_p=prev;}
   return sorted.sort((a,b)=>a.index-b.index).map(({index,...x})=>x);
 }
+function topLabelCalibration(confidence,correct,bins=10){
+  assert(confidence.length===correct.length&&confidence.length>0,"invalid top-label calibration sample");
+  const rows=confidence.map((c,i)=>{assert(Number.isFinite(c)&&c>=0&&c<=1,"invalid top-label confidence");return {c,y:correct[i]?1:0,i};}).sort((a,b)=>a.c-b.c||a.i-b.i);
+  const result=[];let ece=0;
+  for(let b=0;b<bins;b++){
+    const lo=Math.floor(b*rows.length/bins),hi=Math.floor((b+1)*rows.length/bins);
+    if(hi<=lo)continue;let confidenceSum=0,accuracySum=0;
+    for(let i=lo;i<hi;i++){confidenceSum+=rows[i].c;accuracySum+=rows[i].y;}
+    const n=hi-lo,meanConfidence=confidenceSum/n,accuracy=accuracySum/n;
+    ece+=n/rows.length*Math.abs(meanConfidence-accuracy);
+    result.push({n,meanConfidence,accuracy,absoluteGap:Math.abs(meanConfidence-accuracy)});
+  }
+  return {ece,bins:result,observations:rows.length};
+}
 function evaluateBlock(rows,start,end,blockNo){
   const names=["order2","order3","order4","order5"],expertNames=[...names,"uniform"],logs=Object.fromEntries(expertNames.map(n=>[n,[]]));
+  const topConfidence=Object.fromEntries([...expertNames,"dynamic"].map(n=>[n,[]]));
+  const topCorrect=Object.fromEntries([...expertNames,"dynamic"].map(n=>[n,[]]));
   const diffs=Object.fromEntries([...names,"dynamic"].map(n=>[n,{log:[],brier:[]}]));
   const ensembleVsBest={log:[],brier:[]},dynamicLosses=[],maxErrors=Object.fromEntries(names.map(n=>[n,0]));
   let exact=Object.fromEntries([...names,"dynamic"].map(n=>[n,0]));
@@ -186,11 +202,13 @@ function evaluateBlock(rows,start,end,blockNo){
       diffs[name].brier.push(uniformBrier-scores[name].brier);
       logs[name].push(scores[name].logLoss);
       let top=0;for(let s=1;s<STATES;s++)if(models[name][s]>models[name][top])top=s;
-      if(top===actual)exact[name]++;
+      const topHit=top===actual;topConfidence[name].push(models[name][top]);topCorrect[name].push(topHit);
+      if(topHit)exact[name]++;
     }
     logs.uniform.push(uniformLog);
     const dyn=jointScore(mix,actual);dynamicLosses.push(dyn.logLoss);diffs.dynamic.log.push(uniformLog-dyn.logLoss);diffs.dynamic.brier.push(uniformBrier-dyn.brier);
-    let dynTop=0;for(let s=1;s<STATES;s++)if(mix[s]>mix[dynTop])dynTop=s;if(dynTop===actual)exact.dynamic++;
+    let dynTop=0;for(let s=1;s<STATES;s++)if(mix[s]>mix[dynTop])dynTop=s;
+    const dynHit=dynTop===actual;topConfidence.dynamic.push(mix[dynTop]);topCorrect.dynamic.push(dynHit);if(dynHit)exact.dynamic++;
     const bestScore=scores[bestPrior];
     ensembleVsBest.log.push(bestScore.logLoss-dyn.logLoss);
     ensembleVsBest.brier.push(bestScore.brier-dyn.brier);
@@ -215,7 +233,8 @@ function evaluateBlock(rows,start,end,blockNo){
     epochRegrets.push({from,to,bestFixedExpert:best.name,mixtureMinusBestFixed:mixLoss-best.loss,bound:-Math.log(EXPERT_PRIOR[best.name])});
   }
   const maxEpochRegret=Math.max(...epochRegrets.map(x=>x.mixtureMinusBestFixed));
-  return {startPeriod:rows[start].period,endPeriod:rows[end-1].period,n:end-start,exactFiveDigitHits:exact,maxMarginalError:maxErrors,tests,means:Object.fromEntries([...names,"dynamic"].map(name=>[name,{logLossImprovement:diffs[name].log.reduce((a,b)=>a+b,0)/(end-start),brierImprovement:diffs[name].brier.reduce((a,b)=>a+b,0)/(end-start)}])),dynamicVsBestSingle:{logLossImprovement:ensembleVsBest.log.reduce((a,b)=>a+b,0)/(end-start),brierImprovement:ensembleVsBest.brier.reduce((a,b)=>a+b,0)/(end-start)},fixedShareRegret:{epochs:epochRegrets,maxEpochRegret,logKBound:Math.log(expertNames.length),satisfied:epochRegrets.every(x=>x.mixtureMinusBestFixed<=x.bound+1e-9)},rawDifferences:diffs,rawDynamicVsBestSingle:ensembleVsBest};
+  const calibration=Object.fromEntries([...expertNames,"dynamic"].map(name=>[name,topLabelCalibration(topConfidence[name],topCorrect[name])]));
+  return {startPeriod:rows[start].period,endPeriod:rows[end-1].period,n:end-start,exactFiveDigitHits:exact,maxMarginalError:maxErrors,topLabelCalibration:calibration,tests,means:Object.fromEntries([...names,"dynamic"].map(name=>[name,{logLossImprovement:diffs[name].log.reduce((a,b)=>a+b,0)/(end-start),brierImprovement:diffs[name].brier.reduce((a,b)=>a+b,0)/(end-start)}])),dynamicVsBestSingle:{logLossImprovement:ensembleVsBest.log.reduce((a,b)=>a+b,0)/(end-start),brierImprovement:ensembleVsBest.brier.reduce((a,b)=>a+b,0)/(end-start)},fixedShareRegret:{epochs:epochRegrets,maxEpochRegret,logKBound:Math.log(expertNames.length),satisfied:epochRegrets.every(x=>x.mixtureMinusBestFixed<=x.bound+1e-9)},rawDifferences:diffs,rawDynamicVsBestSingle:ensembleVsBest};
 }
 function selfTest(){
   assert(combinations(2).length===10&&combinations(3).length===10&&combinations(4).length===5&&combinations(5).length===1,"interaction family cardinality mismatch");
@@ -268,6 +287,7 @@ const report={
  ensemble:{method:"fixed-share Bayesian/exponential-weights mixture on joint log-loss",window:WINDOW,prior:EXPERT_PRIOR,components:["order2","order3","order4","order5","uniform"],cutoff:"strictly before current forecast; current outcome appended only after scoring",guarantee:"within each epoch cumulative mixture log-loss is at most log(5) above the best fixed component, including uniform, in that epoch"},
  evaluation:{method:"same strict expanding-window forecasts for all four models, ensemble and uniform baseline",blocks},
  multipleTesting:{method:"Holm across 24 tests: four orders plus dynamic versus uniform, log-loss and Brier, plus dynamic versus past-selected best single model, log-loss and Brier, in each block",tests:all.length,allTestsPass:testsPass},
+ calibration:{method:"top-label reliability: confidence of highest-probability five-digit outcome versus whether that outcome occurred; equal-count deciles; descriptive diagnostic, not a model-selection gate",blocks:blocks.map((b,i)=>({block:i+1,models:b.topLabelCalibration}))},
  gates:{
   bothBlocksEveryModelBeatsUniform:all.filter(x=>x.name.includes("vs_uniform")).length===20&&all.filter(x=>x.name.includes("vs_uniform")).every(x=>x.holm_p<.05&&x.ciLowerAboveZero),
   dynamicBeatsPrequentialBestSingleInBothBlocks:dynamicBeatsBest,
