@@ -28,7 +28,8 @@ for(let b=0;b<2;b++){
   const w=1/(1+Math.exp(-Math.max(-700,Math.min(700,logOdds))));
   const pMix=(1-w)*pu+w*pm;
   raw.push(Math.log(pm/pu));guarded.push(Math.log(pMix/pu));weights.push(w);rawPositive.push(pm>pu);
-  rawBrier.push(1-2*pm+f.squares-(1-pu));
+  rawBrier.push((1-pu)-(1-2*pm+f.squares));
+  // Improvement is baseline Brier minus model Brier (positive is better).
   // Mixture Brier requires full vector; compute its squared norm analytically.
   const sumP2=(1-w)*(1-w)*pu+2*w*(1-w)*pu+w*w*f.squares;
   const mixBrier=1-2*pMix+sumP2;
