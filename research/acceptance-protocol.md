@@ -35,6 +35,14 @@ This file separates user-fixed constraints from choices that have not been speci
 
 These are not cosmetic details: different choices define different statistical models. Until fixed in a versioned protocol, the joint model cannot be reproduced or fairly evaluated.
 
+## Prequential ensemble rules
+
+- Model forecasts for draw t must be frozen before draw t is observed.
+- Ensemble weights for draw t may use only realized losses from draws strictly earlier than t; the current draw's loss and all future losses are excluded by construction.
+- Model registries in forecast and loss-history inputs must match exactly. Missing history is an error, not a reason to silently substitute equal weights.
+- The blended 100,000-outcome joint distribution is normalized and all position probabilities are derived from that joint distribution.
+- Dynamic weighting is only a candidate mechanism. It earns no acceptance credit unless it beats the uniform baseline and fixed-weight alternatives on untouched outer periods under the same pre-registered tests.
+
 ## Nested model-family selection
 
 - Every candidate family and hyperparameter combination must be registered before the relevant evaluation interval is opened.
