@@ -78,3 +78,12 @@ No model acceptance score or predictive advantage is claimed by this document.
 - The local machine clock is not an independent trusted timestamp authority. A hash chain detects later edits but does not, by itself, prove that an entry existed at the claimed wall-clock time.
 - Confirmatory prospective evidence therefore requires an externally timestamped immutable publication (for example, a public repository commit or trusted timestamp receipt) created before the draw. The local ledger is a necessary audit trail, not sufficient proof of prospective freezing.
 - Outcomes must be joined only after the draw and must never overwrite forecast entries. Missing or late forecasts count as failures; they are not silently dropped.
+
+
+## Three-strike model-family switching rule
+
+- Count only completed, pre-registered, independent confirmatory evaluations for the same candidate family. A run must have a unique immutable run identifier and a recorded PASS or FAIL result.
+- Engineering unit-test failures, incomplete runs, infrastructure failures, and exploratory experiments do not count as confirmatory failures.
+- Three consecutive completed confirmatory FAIL results retire that candidate family. Do not continue local parameter tweaks on the same failed hypothesis; register a materially different model class and a new protocol before testing it.
+- A completed PASS resets the consecutive-failure streak. Incomplete runs do not reset or increment it.
+- Preserve all prior results; switching model classes never deletes failed evidence or changes the locked evaluation blocks.
