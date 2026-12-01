@@ -175,10 +175,10 @@ for(let block=0;block<2;block++){
     raw.jointLogLossDifferences&&raw.jointBrierDifferences,
     "production report missing per-draw arrays; rerun patched locked evaluator");
   const checks={
-    positionLogLoss:maxDifference(reproduced.positionLogLossDifferences,raw.positionLogLossDifferences,"position Log-loss"),
-    positionBrier:maxDifference(reproduced.positionBrierDifferences,raw.positionBrierDifferences,"position Brier"),
-    jointLogLoss:maxDifference(reproduced.jointLogLossDifferences,raw.jointLogLossDifferences,"joint Log-loss"),
-    jointBrier:maxDifference(reproduced.jointBrierDifferences,raw.jointBrierDifferences,"joint Brier")
+    positionLogLoss:maximumDifference(reproduced.positionLogLossDifferences,raw.positionLogLossDifferences,"position Log-loss"),
+    positionBrier:maximumDifference(reproduced.positionBrierDifferences,raw.positionBrierDifferences,"position Brier"),
+    jointLogLoss:maximumDifference(reproduced.jointLogLossDifferences,raw.jointLogLossDifferences,"joint Log-loss"),
+    jointBrier:maximumDifference(reproduced.jointBrierDifferences,raw.jointBrierDifferences,"joint Brier")
   };
   for(const [metric,error] of Object.entries(checks))verify(error<=TOL,"independent mismatch "+metric+" block "+(block+1)+": "+error);
   independentBlocks.push({block:block+1,firstPeriod:history[start].period,lastPeriod:history[end-1].period,
