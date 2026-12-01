@@ -87,3 +87,10 @@ No model acceptance score or predictive advantage is claimed by this document.
 - Three consecutive completed confirmatory FAIL results retire that candidate family. Do not continue local parameter tweaks on the same failed hypothesis; register a materially different model class and a new protocol before testing it.
 - A completed PASS resets the consecutive-failure streak. Incomplete runs do not reset or increment it.
 - Preserve all prior results; switching model classes never deletes failed evidence or changes the locked evaluation blocks.
+
+
+## Alternative research route: exchangeability and dependence audit
+
+The first complete locked higher-order evaluation found orders 2–5 and the dynamic ensemble did not beat the uniform joint baseline in both 1,000-draw blocks; the full 24-test Holm family and dynamic-vs-best-single gate also failed. This is evidence against continuing to tune the same family as though a forecasting edge were already present.
+
+Before proposing another predictive family, run a separate diagnostic route that tests the prerequisites for learnability: within-draw positional association and same-position temporal dependence at lags 1 and 2. Use marginal-preserving permutations, deterministic seeds, and a single Holm correction over the complete 20-test family. These tests are diagnostic only; a detected association is not itself a predictive advantage. A non-significant result does not prove independence. No model is promoted on the basis of this audit; any subsequent candidate requires a newly registered untouched outer evaluation.
