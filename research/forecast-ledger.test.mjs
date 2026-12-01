@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
-import {appendFrozenForecast,verifyLedgerText,validateForecastArtifact} from "./forecast-ledger.mjs";
+import {appendFrozenForecast,verifyLedgerText,validateForecastArtifact,validateTrainingCsv} from "./forecast-ledger.mjs";
 
 function fixture(t) {
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),"pl5-ledger-"));
@@ -60,7 +60,7 @@ test("forecast validator rejects malformed vectors and invalid mass",()=>{
 
 test("ledger refuses to freeze a forecast from data that includes its own or a later draw",t=>{
   const f=fixture(t);
-  fs.writeFileSync(f.dataPath,"period,date,winningNumber\\n2026002,2026-01-02,01234\\n");
+  fs.writeFileSync(f.dataPath,"period,date,winningNumber\n2026002,2026-01-02,01234\n");
   assert.throws(()=>appendFrozenForecast({...f,period:"2026002",drawAt:new Date(Date.now()+3600000).toISOString()}),/strictly before the forecast period/);
   assert.equal(fs.existsSync(f.ledgerPath),false);
 });
@@ -80,4 +80,14 @@ test("ledger verifier rejects reversed chronology even if the second entry hash 
   const hash=crypto.createHash("sha256").update(JSON.stringify(body)).digest("hex");
   const reversed={...body,entryHash:hash};
   assert.throws(()=>verifyLedgerText(JSON.stringify(original)+"\n"+JSON.stringify(reversed)+"\n"),/non-increasing forecast period/);
+});
+
+test("training CSV validator checks every row, chronology, dates and five-digit outcomes",()=>{
+  const valid=Buffer.from("period,date,winningNumber\\n2026001,2026-01-01,00123\\n2026002,2026-01-02,04567\\n");
+  assert.equal(validateTrainingCsv(valid,"2026003").rows,2);
+  assert.throws(()=>validateTrainingCsv(Buffer.from("period,date,winningNumber\\n2026001,2026-01-01,00123\\nBAD,2026-01-02,04567\\n"),"2026003"),/periods must be valid/);
+  assert.throws(()=>validateTrainingCsv(Buffer.from("period,date,winningNumber\\n2026001,2026-01-01,00123\\n2026001,2026-01-02,04567\\n"),"2026003"),/strictly increasing/);
+  assert.throws(()=>validateTrainingCsv(Buffer.from("period,date,winningNumber\\n2026001,2026-02-30,00123\\n"),"2026003"),/date is invalid/);
+  assert.throws(()=>validateTrainingCsv(Buffer.from("period,date,winningNumber\\n2026001,2026-01-01,1234\\n"),"2026003"),/exactly five digits/);
+  assert.throws(()=>validateTrainingCsv(Buffer.from("period,date,winningNumber\\n2026001,2026-01-01,00123\\n2026002,2025-12-31,04567\\n"),"2026003"),/dates must be nondecreasing/);
 });
