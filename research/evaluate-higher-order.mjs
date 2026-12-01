@@ -297,8 +297,8 @@ const report={
  data:{rows:rows.length,firstPeriod:rows[0].period,lastPeriod:rows.at(-1).period},
  models:{
   order2:{constraints:10,iterations:`exactly ${MODEL_MAX_SWEEPS}; convergence checked after final sweep (tolerance ${CONVERGENCE_TOL})`,priorPerCell:PRIOR_PER_CELL,alpha:PRIOR_PER_CELL*100},
-  order3:{constraints:10,iterations:`up to ${MODEL_MAX_SWEEPS}; stop at max marginal error <= ${CONVERGENCE_TOL}`,priorPerCell:PRIOR_PER_CELL,alpha:PRIOR_PER_CELL*1000},
-  order4:{constraints:5,iterations:`up to ${MODEL_MAX_SWEEPS}; stop at max marginal error <= ${CONVERGENCE_TOL}`,priorPerCell:PRIOR_PER_CELL,alpha:PRIOR_PER_CELL*10000},
+  order3:{constraints:10,iterations:`exactly ${MODEL_MAX_SWEEPS}; convergence checked after final sweep (tolerance ${CONVERGENCE_TOL})`,priorPerCell:PRIOR_PER_CELL,alpha:PRIOR_PER_CELL*1000},
+  order4:{constraints:5,iterations:`exactly ${MODEL_MAX_SWEEPS}; convergence checked after final sweep (tolerance ${CONVERGENCE_TOL})`,priorPerCell:PRIOR_PER_CELL,alpha:PRIOR_PER_CELL*10000},
   order5:{constraints:1,iterations:0,priorPerCell:PRIOR_PER_CELL,alpha:PRIOR_PER_CELL*100000,note:"direct smoothed five-way joint target; equivalent to one full-order constraint"}
  },
  ensemble:{method:"fixed-share Bayesian/exponential-weights mixture on joint log-loss",window:WINDOW,prior:EXPERT_PRIOR,components:["order2","order3","order4","order5","uniform"],cutoff:"strictly before current forecast; current outcome appended only after scoring",guarantee:"within each epoch cumulative mixture log-loss is at most log(5) above the best fixed component, including uniform, in that epoch"},
