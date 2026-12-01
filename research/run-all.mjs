@@ -42,6 +42,8 @@ function verifyFiles() {
     "research/forecast-ledger.test.mjs",
     "research/experiment-switchboard.mjs",
     "research/experiment-switchboard.test.mjs",
+    "research/randomness-structure-audit.mjs",
+    "research/randomness-structure-audit.test.mjs",
     "research/acceptance-protocol.md",
     "research/bayesian-subset-ensemble.mjs",
     "research/evaluate-bayesian-subset.mjs",
@@ -70,6 +72,7 @@ function main() {
   run("pure-interaction scoring regression test", ["research/pure-interaction-scoring.test.mjs"]);
   run("prospective forecast ledger integrity test", ["--test", "research/forecast-ledger.test.mjs"]);
   run("three-strike experiment switchboard test", ["--test", "research/experiment-switchboard.test.mjs"]);
+  run("randomness structure audit test", ["--test", "research/randomness-structure-audit.test.mjs"]);
   if (SELF && !FULL) {
     console.log(JSON.stringify({ status: "SELF_TESTS_PASSED", node: process.version, sourceSha256: hashes }, null, 2));
     return;
