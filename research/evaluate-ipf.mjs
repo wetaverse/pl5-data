@@ -145,7 +145,7 @@ function score(rows,start,end){
     joint:{meanLogLossImprovement:mean(jointDiff),logLossImprovementCI95:bootstrap(jointDiff).ci95,meanBrierImprovement:mean(jointBrier),brierImprovementCI95:bootstrap(jointBrier).ci95,topLabelCalibration:calibrationConfidence(jointTopConfidence,jointTopCorrect).ece},
     holmCorrectedPrimaryTests:corrected,
     consistency:{maxPositionMarginalError:maxMargErr,maxPairMarginalError:maxPairErr},
-    rawForReproduction:{positionLogLossDifferences:posDiff,jointLogLossDifferences:jointDiff}
+    rawForReproduction:{positionLogLossDifferences:posDiff,positionBrierDifferences:posBrier,jointLogLossDifferences:jointDiff,jointBrierDifferences:jointBrier}
   };
 }
 function selfTest(){
