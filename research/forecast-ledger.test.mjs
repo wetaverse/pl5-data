@@ -83,11 +83,11 @@ test("ledger verifier rejects reversed chronology even if the second entry hash 
 });
 
 test("training CSV validator checks every row, chronology, dates and five-digit outcomes",()=>{
-  const valid=Buffer.from("period,date,winningNumber\\n2026001,2026-01-01,00123\\n2026002,2026-01-02,04567\\n");
+  const valid=Buffer.from("period,date,winningNumber\n2026001,2026-01-01,00123\n2026002,2026-01-02,04567\n");
   assert.equal(validateTrainingCsv(valid,"2026003").rows,2);
-  assert.throws(()=>validateTrainingCsv(Buffer.from("period,date,winningNumber\\n2026001,2026-01-01,00123\\nBAD,2026-01-02,04567\\n"),"2026003"),/periods must be valid/);
-  assert.throws(()=>validateTrainingCsv(Buffer.from("period,date,winningNumber\\n2026001,2026-01-01,00123\\n2026001,2026-01-02,04567\\n"),"2026003"),/strictly increasing/);
-  assert.throws(()=>validateTrainingCsv(Buffer.from("period,date,winningNumber\\n2026001,2026-02-30,00123\\n"),"2026003"),/date is invalid/);
-  assert.throws(()=>validateTrainingCsv(Buffer.from("period,date,winningNumber\\n2026001,2026-01-01,1234\\n"),"2026003"),/exactly five digits/);
-  assert.throws(()=>validateTrainingCsv(Buffer.from("period,date,winningNumber\\n2026001,2026-01-01,00123\\n2026002,2025-12-31,04567\\n"),"2026003"),/dates must be nondecreasing/);
+  assert.throws(()=>validateTrainingCsv(Buffer.from("period,date,winningNumber\n2026001,2026-01-01,00123\nBAD,2026-01-02,04567\n"),"2026003"),/periods must be valid/);
+  assert.throws(()=>validateTrainingCsv(Buffer.from("period,date,winningNumber\n2026001,2026-01-01,00123\n2026001,2026-01-02,04567\n"),"2026003"),/strictly increasing/);
+  assert.throws(()=>validateTrainingCsv(Buffer.from("period,date,winningNumber\n2026001,2026-02-30,00123\n"),"2026003"),/date is invalid/);
+  assert.throws(()=>validateTrainingCsv(Buffer.from("period,date,winningNumber\n2026001,2026-01-01,1234\n"),"2026003"),/exactly five digits/);
+  assert.throws(()=>validateTrainingCsv(Buffer.from("period,date,winningNumber\n2026001,2026-01-01,00123\n2026002,2025-12-31,04567\n"),"2026003"),/dates must be nondecreasing/);
 });
