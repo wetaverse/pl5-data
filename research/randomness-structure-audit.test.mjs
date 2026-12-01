@@ -21,6 +21,7 @@ test("requires valid five-digit rows and strictly increasing unique periods",()=
   assert.throws(()=>parseDrawCsv(valid.replace("2026002","2026001")),/unique and increasing/);
   assert.throws(()=>parseDrawCsv(valid.replace("01234","1234")),/invalid CSV row/);
   assert.throws(()=>parseDrawCsv(valid.replace("2026-01-01","2026-02-30")),/invalid date/);
+  assert.throws(()=>parseDrawCsv(valid.replace("2026-01-02","2025-12-31")),/dates must be strictly increasing/);
 });
 
 test("rejects too-short samples and invalid permutation counts",()=>{
