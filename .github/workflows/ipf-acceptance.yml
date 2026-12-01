@@ -37,6 +37,7 @@ jobs:
       - name: Validate harness
         run: |
           node --test research/evaluate-ipf.test.mjs research/advanced-validation.test.mjs research/forecast-ledger.test.mjs research/experiment-switchboard.test.mjs research/randomness-structure-audit.test.mjs
+          node --check research/independent-rolling-score-reproduction.mjs
           node research/evaluate-higher-order.mjs --self-test
           node research/bayesian-subset-ensemble.test.mjs
           node research/pure-interaction-loglinear.test.mjs
@@ -58,6 +59,24 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: "22"
+      - name: Run original locked pairwise IPF v1 formal evaluation
+        run: node research/evaluate-ipf.mjs pl5_5digit.csv
+      - name: Upload original locked-v1 evaluation report
+        uses: actions/upload-artifact@v4
+        with:
+          name: pl5-locked-ipf-v1-evaluation-${{ github.sha }}
+          path: research/ipf-evaluation-report.json
+          if-no-files-found: error
+          retention-days: 90
+      - name: Independently reproduce every locked-v1 rolling score
+        run: node research/independent-rolling-score-reproduction.mjs pl5_5digit.csv research/ipf-evaluation-report.json
+      - name: Upload independent rolling score reproduction
+        uses: actions/upload-artifact@v4
+        with:
+          name: pl5-independent-rolling-score-reproduction-${{ github.sha }}
+          path: research/independent-rolling-score-reproduction.json
+          if-no-files-found: error
+          retention-days: 90
       - name: Run unified order 2-5 and dynamic ensemble evaluation
         run: node research/evaluate-higher-order.mjs pl5_5digit.csv
       - name: Independently reproduce full 100,000-state forecasts at locked block boundaries
