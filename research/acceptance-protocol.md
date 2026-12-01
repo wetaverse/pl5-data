@@ -2,95 +2,71 @@
 
 Status: **BLOCKED — no publishable predictive model**.
 
-This file separates user-fixed constraints from choices that have not been specified. A blocked item must not be silently filled in and then described as the original model.
+This protocol distinguishes model engineering from empirical predictive evidence. A numerically correct model is not thereby a model with predictive advantage.
 
-## Fixed by the user
+## Fixed evaluation contract
 
-- IPF regularization parameter: alpha = 3000.
-- IPF iterations: exactly 35.
-- Five variables (the five ordered digit positions) and all 10 pairwise interactions.
-- Produce a normalized full joint distribution over all 100,000 five-digit outcomes.
-- Expanding-history / strictly prequential fitting: prediction for draw t may use only draws strictly earlier than t.
-- Two disjoint chronological out-of-sample evaluation blocks, 1,000 draws each.
-- Report joint and five position-wise Log-loss and multiclass Brier score; calibration; block-bootstrap confidence intervals.
-- Correct all 24 simultaneous primary tests using Holm: five positional Log-loss, five positional Brier, joint Log-loss, and joint Brier in each of two blocks.
-- Compare against the uniform 10%-per-position and uniform 1/100000 joint baselines.
-- No parameter changes, model substitutions, selective date ranges, or post-result edits during locked evaluation.
+- Five ordered digit positions; full joint state space has 100,000 outcomes.
+- Every forecast for draw t uses only draws strictly earlier than t.
+- Two disjoint chronological out-of-sample blocks of 1,000 draws each.
+- Report joint and five position-wise log-loss and multiclass Brier scores, calibration, and moving-block bootstrap confidence intervals.
+- Compare with uniform position and uniform 1/100000 joint baselines.
+- Apply Holm correction across the registered 24 primary tests.
+- No parameter changes, model substitutions, selective date ranges, or post-result edits during a locked evaluation.
 
-## Frozen v1 implementation choices
+## Locked pairwise IPF v1
 
-- Pair target for each cell: (count + alpha/100) / (N + alpha), with alpha = 3000.
-- Initial full joint distribution: uniform over 100,000 states.
-- Execute exactly 35 full IPF sweeps (no early stopping), updating all constraints in fixed lexicographic order by multiplying each state by target[cell] / current[cell], then normalize. Record convergence diagnostics after the final sweep; convergence must not shorten the locked computation.
-- Position forecasts are derived only by marginalizing the fitted joint distribution.
-- Bootstrap: circular moving blocks of length 20, 2,000 resamples, fixed seed 20261130, percentile 95% intervals; the same deterministic resampling scheme is used for paired metrics.
-- Holm correction is applied jointly to 24 Log-loss and Brier primary tests across both blocks. Calibration summaries are descriptive and are not substituted for proper-score tests.
+- Alpha = 3000; exactly 35 complete IPF sweeps.
+- Pair target: (count + alpha/100) / (N + alpha); uniform initial joint distribution; fixed lexicographic constraint order.
+- All 10 pair constraints are fitted on the five positions.
+- Normalize the complete 100,000-state joint distribution and derive position forecasts only by marginalization.
+- Bootstrap uses circular moving blocks of length 20, 2,000 resamples, fixed seed 20261130.
+- Holm correction covers 24 log-loss/Brier tests: five positional metrics and joint metrics in both blocks.
 
-## Remaining blockers
+## Higher-order and ensemble safeguards
 
-1. The complete historical candidate-model registry is unavailable; therefore a complete correction for prior model/data search cannot yet be calculated.
-2. Archived retrospective blocks do not replace an untouched prospective replication.
-3. An independent reproduction of the locked 2,000-draw results is still required.
-4. Calibration methodology needs a separately versioned predeclared inferential rule before calibration can be treated as a confirmatory endpoint.
+- Compare orders 2 through 5 on identical strict-prequential forecasts.
+- Dynamic weights use only prior realized losses; current and future outcomes are excluded.
+- Model registries must match exactly; missing history is an error.
+- Blended joint probabilities must be normalized; marginals derive from the joint.
+- A dynamic ensemble earns no acceptance credit unless it beats uniform and the past-selected best single model on untouched outer periods under the registered tests.
+- Fixed-share regret guarantees are mathematical bounds, not evidence of predictive advantage.
+- Complete candidate registry and untouched prospective replication remain mandatory for formal acceptance.
 
-These are not cosmetic details: different choices define different statistical models. Until fixed in a versioned protocol, the joint model cannot be reproduced or fairly evaluated.
+## 65-test randomness and dependence audit
 
-## Prequential ensemble rules
+The diagnostic family is fixed at 65 tests:
+1. Five per-position marginal uniformity tests against the discrete uniform null.
+2. Ten within-draw position-pair association tests, preserving both observed marginals by permutation.
+3. Fifty ordered cross-position temporal tests: every source position × target position at lags 1 and 2, preserving the target marginal by permutation.
 
-- Model forecasts for draw t must be frozen before draw t is observed.
-- Ensemble weights for draw t may use only realized losses from draws strictly earlier than t; the current draw's loss and all future losses are excluded by construction.
-- Model registries in forecast and loss-history inputs must match exactly. Missing history is an error, not a reason to silently substitute equal weights.
-- The blended 100,000-outcome joint distribution is normalized and all position probabilities are derived from that joint distribution.
-- Dynamic weighting is only a candidate mechanism. It earns no acceptance credit unless it beats the uniform baseline and fixed-weight alternatives on untouched outer periods under the same pre-registered tests.
+Use deterministic seeds, at least 1,999 Monte Carlo/permutation replicates, empirical p-value (exceedances + 1)/(replicates + 1), and one Holm correction across all 65 tests. The minimum attainable p-value is 0.0005, permitting the first Holm threshold 0.05/65 to be crossed. This audit is diagnostic only: significance does not establish predictive value, and non-significance does not prove independence or perfect randomness.
 
-## Nested model-family selection
+Synthetic tests must verify planted marginal bias, within-draw association, and cross-position lag dependence, plus exact family cardinality and input validation.
 
-- Every candidate family and hyperparameter combination must be registered before the relevant evaluation interval is opened.
-- Use chronological inner folds to select the candidate; the outer test interval is evaluated exactly once after selection.
-- Candidate fits may use only each fold's training prefix. Inner validation outcomes may rank candidates but may not be used to refit the same fold.
-- Reject duplicate candidate definitions, empty folds, chronology violations, and any inner validation interval crossing the outer test boundary.
-- Report the complete inner ranking and the selected candidate's outer loss. Do not describe the best inner score as an out-of-sample result.
-- Pool inner-fold mean losses by held-out observation count; unequal fold lengths must not receive equal weight. Record each fold's validation size and the total used in the selection score.
-- Higher interaction order is not a prior preference: compare orders 2 through 5 on identical folds and retain complexity only when outer performance supports it.
+## Reproduction and data provenance
 
-## Evaluation safeguards
-
-- Freeze protocol hash, data hash, code commit, and all forecast probabilities before each draw.
-- Preserve leading zeroes; validate period order, duplicate/missing periods, dates, and five-digit format.
+- Independent implementation must decode states, count targets, fit the joint model, and compare all 100,000 probabilities at specified checkpoints. Importing the production fitting function is not independent implementation.
+- Boundary-vector reproduction does not equal reproduction of all 2,000 rolling forecasts.
+- Forecast hashes and a local hash chain do not prove pre-draw publication time. Prospective confirmation requires an immutable externally timestamped publication before each draw.
+- Preserve leading zeros; validate period order, duplicates, missing periods, dates, and five-digit format.
 - Fail closed on source conflicts, incomplete history, missing forecasts, non-finite probabilities, or probability sums outside tolerance.
-- Never backfill a missing historical forecast using later observations.
-- Keep exploratory diagnostics separate from confirmatory test results.
-- Report every prespecified block and every failed test; no cherry-picking.
-- A model is not accepted merely because one metric or one block improves.
-- Do not publish a preferred five-digit number unless all predeclared acceptance gates pass.
 
-## Current state
+## Model-switching rule
 
-The source data repository is an ingest/archive project, not evidence of predictive skill. Its current CSV must be refreshed and source-checked before a new 180-draw descriptive report. A third-party mirror is not an official source.
+Only completed, pre-registered independent confirmatory failures count toward the three-strike retirement rule. Engineering tests, incomplete runs, and infrastructure failures do not count. Three consecutive confirmatory failures retire the family; preserve all failed evidence and register a materially different family before testing.
 
-No model acceptance score or predictive advantage is claimed by this document.
+## Current evidence and decision
 
+The completed 2,000-draw evaluation of orders 2–5 and dynamic fusion did not pass:
+- every model beating uniform in both blocks;
+- dynamic fusion beating the prequentially selected best single model in both blocks;
+- all 24 Holm-adjusted primary tests;
+- complete candidate-registry review;
+- untouched prospective replication.
 
-## Prospective ledger integrity limits
+The independent statistical recheck confirmed the failed gates. The dynamic mixture's fixed-share regret bound passed, but this is a theoretical guarantee, not empirical superiority. The position-marginal, positional-transition, hierarchical pure-interaction, and Bayesian subset alternatives also did not demonstrate a robust accepted edge.
 
-- Each forecast entry must be strictly chronological, frozen before its declared draw time, and based on a CSV whose final period precedes the forecast period.
-- Forecast vectors contain exactly 100,000 finite, nonnegative probabilities summing to one; the ledger binds the forecast bytes, input data, model source, and previous entry hash.
-- The local machine clock is not an independent trusted timestamp authority. A hash chain detects later edits but does not, by itself, prove that an entry existed at the claimed wall-clock time.
-- Confirmatory prospective evidence therefore requires an externally timestamped immutable publication (for example, a public repository commit or trusted timestamp receipt) created before the draw. The local ledger is a necessary audit trail, not sufficient proof of prospective freezing.
-- Outcomes must be joined only after the draw and must never overwrite forecast entries. Missing or late forecasts count as failures; they are not silently dropped.
+The initial randomness audit was only 20 tests (10 same-draw pairs and 10 same-position temporal tests). It is superseded by the 65-test protocol above. Until the 65-test implementation and its synthetic tests pass, the diagnostic audit is incomplete.
 
-
-## Three-strike model-family switching rule
-
-- Count only completed, pre-registered, independent confirmatory evaluations for the same candidate family. A run must have a unique immutable run identifier and a recorded PASS or FAIL result.
-- Engineering unit-test failures, incomplete runs, infrastructure failures, and exploratory experiments do not count as confirmatory failures.
-- Three consecutive completed confirmatory FAIL results retire that candidate family. Do not continue local parameter tweaks on the same failed hypothesis; register a materially different model class and a new protocol before testing it.
-- A completed PASS resets the consecutive-failure streak. Incomplete runs do not reset or increment it.
-- Preserve all prior results; switching model classes never deletes failed evidence or changes the locked evaluation blocks.
-
-
-## Alternative research route: exchangeability and dependence audit
-
-The first complete locked higher-order evaluation found orders 2–5 and the dynamic ensemble did not beat the uniform joint baseline in both 1,000-draw blocks; the full 24-test Holm family and dynamic-vs-best-single gate also failed. This is evidence against continuing to tune the same family as though a forecasting edge were already present.
-
-Before proposing another predictive family, run a separate diagnostic route that tests the prerequisites for learnability: within-draw positional association and same-position temporal dependence at lags 1 and 2. Use marginal-preserving permutations, deterministic seeds, and a single Holm correction over the complete 20-test family. These tests are diagnostic only; a detected association is not itself a predictive advantage. A non-significant result does not prove independence. No model is promoted on the basis of this audit; any subsequent candidate requires a newly registered untouched outer evaluation.
+**Decision: no predictive model is accepted; no numerical predictive edge is claimed.** A daily model calculation may be produced as a reproducible model output, but it must not be represented as proven to outperform chance until the acceptance gates pass.
