@@ -99,7 +99,7 @@ function fitOrder(rows,end,order,initialP=null){
       for(let s=0;s<STATES;s++)got[cells[s]]+=p[s];
       for(let c=0;c<size;c++)maxError=Math.max(maxError,Math.abs(got[c]-target[c]));
     }
-    if(maxError<=CONVERGENCE_TOL)break;
+    // Locked protocol: execute all 35 sweeps; convergence is diagnostic only.
   }
   const converged=maxError<=CONVERGENCE_TOL;
   assert(Number.isFinite(maxError)&&maxError>=0,"invalid IPF convergence diagnostic");
