@@ -74,7 +74,7 @@ export function validateTrainingCsv(bytes, targetPeriod) {
   return { rows: lines.length - 1, firstPeriod: lines[1].split(",")[0], lastPeriod: previousPeriod, lastDate: previousDate };
 }
 export function appendFrozenForecast({ ledgerPath, forecastPath, period, drawAt, dataPath, modelPath }) {
-  if (!/^d{7}$/.test(period)) fail("period must be a seven-digit draw identifier");
+  if (!/^\\d{7}$/.test(period)) fail("period must be a seven-digit draw identifier");
   const frozen = new Date().toISOString(), draw = iso(drawAt);
   if (Date.parse(frozen) >= Date.parse(draw)) fail("forecast must be frozen strictly before draw time");
   const forecastBytes = fs.readFileSync(forecastPath);
