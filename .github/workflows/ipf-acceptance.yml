@@ -36,7 +36,7 @@ jobs:
           node-version: "22"
       - name: Validate harness
         run: |
-          node --test research/evaluate-ipf.test.mjs research/advanced-validation.test.mjs research/forecast-ledger.test.mjs research/experiment-switchboard.test.mjs
+          node --test research/evaluate-ipf.test.mjs research/advanced-validation.test.mjs research/forecast-ledger.test.mjs research/experiment-switchboard.test.mjs research/randomness-structure-audit.test.mjs
           node research/evaluate-higher-order.mjs --self-test
           node research/bayesian-subset-ensemble.test.mjs
           node research/pure-interaction-loglinear.test.mjs
@@ -78,6 +78,15 @@ jobs:
         with:
           name: pl5-bayesian-subset-evaluation-${{ github.sha }}
           path: research/bayesian-subset-evaluation.json
+          if-no-files-found: error
+          retention-days: 90
+      - name: Run marginal-preserving randomness structure audit
+        run: node research/randomness-structure-audit.mjs pl5_5digit.csv
+      - name: Upload randomness structure audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: pl5-randomness-structure-audit-${{ github.sha }}
+          path: research/randomness-structure-audit.json
           if-no-files-found: error
           retention-days: 90
       - name: Run positional transition benchmark
