@@ -13,7 +13,7 @@ import crypto from "node:crypto";
 import { fitOrder, parseCSV } from "./evaluate-higher-order.mjs";
 import { referenceFitIPF } from "./independent-reference.mjs";
 
-const ALPHA_PER_CELL=30, STATES=100000, TOL=5e-11;
+const ALPHA_PER_CELL=30, STATES=100000, TOL=5e-11, LOCKED_IPF_SWEEPS=35;
 function assert(ok,msg){if(!ok)throw new Error(msg);}
 function combinations(k){
   const result=[];
@@ -66,13 +66,13 @@ for(const checkpoint of checkpoints){
     const production=fitOrder(rows,checkpoint.end,order,null);
     assert(production.converged,"production fit did not converge at block "+checkpoint.block+" order "+order);
     const constraints=independentTargets(rows,checkpoint.end,order);
-    const reference=referenceFitIPF(constraints,{iterations:Math.max(1,production.iterations)});
+    const reference=referenceFitIPF(constraints,{iterations:LOCKED_IPF_SWEEPS});
     const metrics=compareVectors(production.p,reference);
     assert(metrics.maxAbsDifference<=TOL,
       "full-vector mismatch block "+checkpoint.block+" order "+order+": "+metrics.maxAbsDifference);
     results.push({
       block:checkpoint.block,forecastPeriod:checkpoint.period,trainingRows:checkpoint.end,
-      order,iterations:production.iterations,maxMarginalError:production.maxMarginalError,
+      order,iterations:production.iterations,referenceIterations:order===5?0:LOCKED_IPF_SWEEPS,maxMarginalError:production.maxMarginalError,
       ...metrics,passed:true
     });
   }
