@@ -54,17 +54,33 @@ export function verifyLedgerText(text) {
   }
   return { valid: true, entries: entries.length, periods: [...periods], lastEntryHash: previous };
 }
+export function validateTrainingCsv(bytes, targetPeriod) {
+  if (!/^\d{7}$/.test(targetPeriod)) fail("target period must be a seven-digit draw identifier");
+  const source = Buffer.from(bytes).toString("utf8").replace(/^\uFEFF/, "");
+  const lines = source.trimEnd().split(/\r?\n/);
+  if (lines[0] !== "period,date,winningNumber" || lines.length < 2) fail("training data CSV is missing or has an invalid schema");
+  let previousPeriod = null, previousDate = null;
+  for (let i = 1; i < lines.length; i++) {
+    const fields = lines[i].split(",");
+    if (fields.length !== 3) fail("training data row " + (i + 1) + " must contain exactly three fields");
+    const [period, date, winningNumber] = fields;
+    if (!/^\d{7}$/.test(period) || (previousPeriod !== null && period <= previousPeriod)) fail("training data periods must be valid, unique, and strictly increasing at row " + (i + 1));
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || new Date(date + "T00:00:00.000Z").toISOString().slice(0, 10) !== date) fail("training data date is invalid at row " + (i + 1));
+    if (previousDate !== null && date < previousDate) fail("training data dates must be nondecreasing at row " + (i + 1));
+    if (!/^\d{5}$/.test(winningNumber)) fail("winning number must contain exactly five digits at row " + (i + 1));
+    if (period >= targetPeriod) fail("training data must end strictly before the forecast period");
+    previousPeriod = period; previousDate = date;
+  }
+  return { rows: lines.length - 1, firstPeriod: lines[1].split(",")[0], lastPeriod: previousPeriod, lastDate: previousDate };
+}
 export function appendFrozenForecast({ ledgerPath, forecastPath, period, drawAt, dataPath, modelPath }) {
-  if (!/^\d{7}$/.test(period)) fail("period must be a seven-digit draw identifier");
+  if (!/^d{7}$/.test(period)) fail("period must be a seven-digit draw identifier");
   const frozen = new Date().toISOString(), draw = iso(drawAt);
   if (Date.parse(frozen) >= Date.parse(draw)) fail("forecast must be frozen strictly before draw time");
   const forecastBytes = fs.readFileSync(forecastPath);
   const forecastCheck = validateForecastArtifact(forecastBytes);
   const dataBytes = fs.readFileSync(dataPath);
-  const dataLines = dataBytes.toString("utf8").trim().split(/\r?\n/);
-  if (dataLines[0] !== "period,date,winningNumber" || dataLines.length < 2) fail("training data CSV is missing or has an invalid schema");
-  const lastData = dataLines[dataLines.length - 1].split(",");
-  if (lastData.length !== 3 || !/^\d{7}$/.test(lastData[0]) || lastData[0] >= period) fail("training data must end strictly before the forecast period");
+  validateTrainingCsv(dataBytes, period);
   const inputDataSha256 = sha256(dataBytes);
   const modelCodeSha256 = sha256(fs.readFileSync(modelPath));
   const prior = fs.existsSync(ledgerPath) ? fs.readFileSync(ledgerPath, "utf8") : "";
