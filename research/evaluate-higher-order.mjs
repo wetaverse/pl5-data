@@ -91,8 +91,9 @@ function fitOrder(rows,end,order,initialP=null){
       const ratio=new Float64Array(size);
       for(let c=0;c<size;c++){assert(cur[c]>0&&Number.isFinite(cur[c]),"invalid current marginal");ratio[c]=target[c]/cur[c];}
       for(let s=0;s<STATES;s++)p[s]*=ratio[cells[s]];
+      // Match the locked IPF protocol: normalize after every constraint update.
+      normalize(p);
     }
-    normalize(p);
     maxError=0;
     for(let k=0;k<specs.length;k++){
       const {cells,size}=specs[k],target=targets[k],got=new Float64Array(size);
