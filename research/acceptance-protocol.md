@@ -21,7 +21,7 @@ This file separates user-fixed constraints from choices that have not been speci
 
 - Pair target for each cell: (count + alpha/100) / (N + alpha), with alpha = 3000.
 - Initial full joint distribution: uniform over 100,000 states.
-- For each of 35 sweeps, update all 10 pair constraints in fixed lexicographic position order by multiplying each state by target_pair[cell] / current_pair[cell], then normalize.
+- Execute exactly 35 full IPF sweeps (no early stopping), updating all constraints in fixed lexicographic order by multiplying each state by target[cell] / current[cell], then normalize. Record convergence diagnostics after the final sweep; convergence must not shorten the locked computation.
 - Position forecasts are derived only by marginalizing the fitted joint distribution.
 - Bootstrap: circular moving blocks of length 20, 2,000 resamples, fixed seed 20261130, percentile 95% intervals; the same deterministic resampling scheme is used for paired metrics.
 - Holm correction is applied jointly to 24 Log-loss and Brier primary tests across both blocks. Calibration summaries are descriptive and are not substituted for proper-score tests.
