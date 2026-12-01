@@ -65,7 +65,9 @@ export function validateTrainingCsv(bytes, targetPeriod) {
     if (fields.length !== 3) fail("training data row " + (i + 1) + " must contain exactly three fields");
     const [period, date, winningNumber] = fields;
     if (!/^\d{7}$/.test(period) || (previousPeriod !== null && period <= previousPeriod)) fail("training data periods must be valid, unique, and strictly increasing at row " + (i + 1));
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || new Date(date + "T00:00:00.000Z").toISOString().slice(0, 10) !== date) fail("training data date is invalid at row " + (i + 1));
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) fail("training data date is invalid at row " + (i + 1));
+    const parsedDate = new Date(date + "T00:00:00.000Z");
+    if (!Number.isFinite(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== date) fail("training data date is invalid at row " + (i + 1));
     if (previousDate !== null && date < previousDate) fail("training data dates must be nondecreasing at row " + (i + 1));
     if (!/^\d{5}$/.test(winningNumber)) fail("winning number must contain exactly five digits at row " + (i + 1));
     if (period >= targetPeriod) fail("training data must end strictly before the forecast period");
