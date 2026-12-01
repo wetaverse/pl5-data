@@ -50,6 +50,7 @@ These are not cosmetic details: different choices define different statistical m
 - Candidate fits may use only each fold's training prefix. Inner validation outcomes may rank candidates but may not be used to refit the same fold.
 - Reject duplicate candidate definitions, empty folds, chronology violations, and any inner validation interval crossing the outer test boundary.
 - Report the complete inner ranking and the selected candidate's outer loss. Do not describe the best inner score as an out-of-sample result.
+- Pool inner-fold mean losses by held-out observation count; unequal fold lengths must not receive equal weight. Record each fold's validation size and the total used in the selection score.
 - Higher interaction order is not a prior preference: compare orders 2 through 5 on identical folds and retain complexity only when outer performance supports it.
 
 ## Evaluation safeguards
