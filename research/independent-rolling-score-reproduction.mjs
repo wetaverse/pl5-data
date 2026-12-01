@@ -143,6 +143,9 @@ const csvBytes=fs.readFileSync(csvPath);
 const history=readDrawHistory(csvBytes.toString("utf8"));
 const production=JSON.parse(fs.readFileSync(reportPath,"utf8"));
 verify(production.protocol==="pl5-ipf-joint-v1","production report protocol mismatch");
+const datasetHash=crypto.createHash("sha256").update(csvBytes).digest("hex");
+verify(production.data?.sha256===datasetHash,"production report dataset SHA256 does not match independently parsed CSV");
+verify(production.data?.rows===history.length,"production report row count does not match independently parsed CSV");
 verify(production.rawForReproduction===undefined,"raw arrays must be nested in each evaluation block");
 const blocks=production.evaluation?.blocks;
 verify(Array.isArray(blocks)&&blocks.length===2,"production report must contain two blocks");
@@ -184,7 +187,7 @@ for(let block=0;block<2;block++){
 const result={
   protocol:"pl5-locked-v1-independent-rolling-score-reproduction-v1",
   data:{rows:history.length,firstPeriod:history[0].period,lastPeriod:history.at(-1).period,
-    sha256:crypto.createHash("sha256").update(csvBytes).digest("hex")},
+    sha256:datasetHash},
   model:{alpha:ALPHA,sweeps:SWEEPS,prior:"uniform joint",pairConstraints:PAIRS.length,
     targetFormula:"(pairCount + 30)/(trainingDraws + 3000)",normalization:"after every pair constraint update"},
   method:"Separate CSV parser, decimal-string state decoding, independent target counting, independent IPF updates, independent marginal scoring; compared every per-draw score array against the production locked-v1 report.",
