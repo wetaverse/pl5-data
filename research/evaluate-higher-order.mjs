@@ -278,7 +278,10 @@ function selfTest(){
   assert(calibrationCheck.ece>=0&&calibrationCheck.ece<=1,"top-label ECE outside [0,1]");
   console.log("PASS: interaction families, causal weights, normalization, independent order-2-to-5 reproduction and top-label calibration diagnostics");
 }
-if(process.argv[2]==="--self-test"){selfTest();process.exit(0);}
+export { fitOrder, parseCSV };
+const isMain=process.argv[1]&&import.meta.url===new URL("file://"+process.argv[1]).href;
+if(isMain&&process.argv[2]==="--self-test"){selfTest();}
+else if(isMain){
 const file=process.argv[2]||"pl5_5digit.csv",dataBytes=fs.readFileSync(file),rows=parseCSV(dataBytes.toString("utf8"));
 assert(rows.length>=2200,"need at least 200 warm-up draws plus two 1,000-draw blocks");
 const first=rows.length-2000,mid=first+1000,last=rows.length;
@@ -316,3 +319,4 @@ const report={
 };
 fs.writeFileSync("research/higher-order-evaluation-report.json",JSON.stringify(report,null,2)+"\n");
 console.log(JSON.stringify({blocks:blocks.map(x=>({periods:[x.startPeriod,x.endPeriod],means:x.means,dynamicVsBestSingle:x.dynamicVsBestSingle,exactHits:x.exactFiveDigitHits})),tests:all,gates:report.gates,report:"research/higher-order-evaluation-report.json"},null,2));
+}
