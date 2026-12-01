@@ -70,14 +70,15 @@ export function auditDigitSequence(digits,{permutations=999,seed=20261201}={}){
 export function parseDrawCsv(text){
   const lines=text.replace(/^\uFEFF/,"").trim().split(/\r?\n/);
   if(lines[0]!=="period,date,winningNumber")throw new Error("CSV header mismatch");
-  const digits=[],seen=new Set();let prev=null;
+  const digits=[],seen=new Set();let prev=null,prevDate=null;
   for(let i=1;i<lines.length;i++){
     const fields=lines[i].split(",");
     if(fields.length!==3||!/^\d{7}$/.test(fields[0])||!/^\d{4}-\d{2}-\d{2}$/.test(fields[1])||!/^\d{5}$/.test(fields[2]))throw new Error("invalid CSV row "+(i+1));
     const date=new Date(fields[1]+"T00:00:00.000Z");
     if(!Number.isFinite(date.getTime())||date.toISOString().slice(0,10)!==fields[1])throw new Error("invalid date at row "+(i+1));
     if(seen.has(fields[0])||(prev!==null&&fields[0]<=prev))throw new Error("periods must be unique and increasing");
-    seen.add(fields[0]);prev=fields[0];digits.push(fields[2].split("").map(Number));
+    if(prevDate!==null&&fields[1]<=prevDate)throw new Error("draw dates must be strictly increasing");
+    seen.add(fields[0]);prev=fields[0];prevDate=fields[1];digits.push(fields[2].split("").map(Number));
   }
   return digits;
 }
