@@ -60,6 +60,15 @@ jobs:
           node-version: "22"
       - name: Run unified order 2-5 and dynamic ensemble evaluation
         run: node research/evaluate-higher-order.mjs pl5_5digit.csv
+      - name: Independently reproduce full 100,000-state forecasts at locked block boundaries
+        run: node research/independent-forecast-engine-reproduction.mjs pl5_5digit.csv
+      - name: Upload independent forecast-engine reproduction
+        uses: actions/upload-artifact@v4
+        with:
+          name: pl5-independent-forecast-engine-reproduction-${{ github.sha }}
+          path: research/independent-forecast-engine-reproduction.json
+          if-no-files-found: error
+          retention-days: 90
       - name: Run independent position-marginal benchmark
         run: node research/evaluate-position-marginals.mjs pl5_5digit.csv
       - name: Run hierarchical pure-interaction evaluation
