@@ -302,3 +302,21 @@ test("independent full-state audit cross-checks all 25 pair-to-four-way updates 
   // compatible at finite sample sizes. This test audits implementation parity,
   // not exact satisfaction of every target after only three IPF sweeps.
 });
+
+test("nested selection pools unequal validation folds by observation count",()=>{
+  const split={
+    inner:[
+      {trainStart:0,trainEnd:10,validationStart:10,validationEnd:110},
+      {trainStart:0,trainEnd:110,validationStart:110,validationEnd:111}
+    ],
+    outer:{trainStart:0,trainEnd:111,testStart:111,testEnd:121}
+  };
+  const result=runNestedChronologicalSelection([{name:"A"},{name:"B"}],split,(candidate,fold)=>{
+    if(candidate.name==="A")return fold.validationStart===10?0:1;
+    return .1;
+  });
+  assert.equal(result.selected.name,"A");
+  assert.ok(Math.abs(result.innerRanking[0].meanLoss-1/101)<1e-12);
+  assert.equal(result.innerRanking[0].totalValidationObservations,101);
+  assert.deepEqual(result.innerRanking[0].validationObservations,[100,1]);
+});
