@@ -77,6 +77,7 @@ export function parseDrawCsv(text){
     const date=new Date(fields[1]+"T00:00:00.000Z");
     if(!Number.isFinite(date.getTime())||date.toISOString().slice(0,10)!==fields[1])throw new Error("invalid date at row "+(i+1));
     if(seen.has(fields[0])||(prev!==null&&fields[0]<=prev))throw new Error("periods must be unique and increasing");
+    if(prev!==null){const py=Number(prev.slice(0,4)),pn=Number(prev.slice(4)),cy=Number(fields[0].slice(0,4)),cn=Number(fields[0].slice(4));if(!((cy===py&&cn===pn+1)||(cy===py+1&&cn===1)))throw new Error("period sequence discontinuity "+prev+" -> "+fields[0]);}
     if(prevDate!==null&&fields[1]<=prevDate)throw new Error("draw dates must be strictly increasing");
     seen.add(fields[0]);prev=fields[0];prevDate=fields[1];digits.push(fields[2].split("").map(Number));
   }
