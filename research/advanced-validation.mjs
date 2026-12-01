@@ -263,7 +263,10 @@ export function runNestedChronologicalSelection(candidates, split, evaluate) {
       if(!Number.isFinite(loss)||loss<0)throw new Error("inner validation loss must be finite and nonnegative");
       return loss;
     });
-    return {candidate,foldLosses,meanLoss:foldLosses.reduce((a,b)=>a+b,0)/foldLosses.length};
+    const validationObservations=split.inner.map(fold=>fold.validationEnd-fold.validationStart);
+    const totalValidationObservations=validationObservations.reduce((a,b)=>a+b,0);
+    const weightedLoss=foldLosses.reduce((sum,loss,i)=>sum+loss*validationObservations[i],0)/totalValidationObservations;
+    return {candidate,foldLosses,validationObservations,totalValidationObservations,meanLoss:weightedLoss};
   }).sort((a,b)=>a.meanLoss-b.meanLoss);
   const selected=ranking[0].candidate;
   const outerLoss=evaluate(selected,{trainStart:split.outer.trainStart,trainEnd:split.outer.trainEnd,validationStart:split.outer.testStart,validationEnd:split.outer.testEnd,role:"outer"});
