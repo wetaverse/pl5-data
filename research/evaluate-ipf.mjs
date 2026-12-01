@@ -4,6 +4,7 @@
  * Usage: node research/evaluate-ipf.mjs [csv-path]
  */
 import fs from "node:fs";
+import crypto from "node:crypto";
 
 const ALPHA = 3000;
 const SWEEPS = 35;
@@ -176,7 +177,8 @@ function selfTest(){
 }
 if(process.argv[2]==="--self-test"){selfTest();process.exit(0);}
 const file=process.argv[2]||"pl5_5digit.csv";
-const rows=parseCSV(fs.readFileSync(file,"utf8"));
+const inputBytes=fs.readFileSync(file);
+const rows=parseCSV(inputBytes.toString("utf8"));
 assert(rows.length>=BLOCKS.reduce((a,b)=>a+b,0)+100,"not enough history for 2x1000 test plus warmup");
 const first=rows.length-2000,mid=first+1000,last=rows.length;
 const a=score(rows,first,mid),b=score(rows,mid,last);
@@ -194,7 +196,7 @@ const gates={
   dataHasTwoCompleteDisjointBlocks:rows.length>=2000
 };
 const report={
- protocol:"pl5-ipf-joint-v1",dataFile:file,rows:rows.length,firstPeriod:rows[0].period,lastPeriod:rows.at(-1).period,
+ protocol:"pl5-ipf-joint-v1",dataFile:file,data:{sha256:crypto.createHash("sha256").update(inputBytes).digest("hex"),rows:rows.length,firstPeriod:rows[0].period,lastPeriod:rows.at(-1).period},rows:rows.length,firstPeriod:rows[0].period,lastPeriod:rows.at(-1).period,
  formula:{alpha:ALPHA,iterations:SWEEPS,prior:"uniform joint",pairTarget:"(count + alpha/100)/(N+alpha)",positionTarget:"joint marginal only",pairOrder:PAIRS},
  evaluation:{method:"strict expanding-window prequential; each forecast uses draws strictly before target draw",blocks:[a,b]},
  modelRegistry:MODELS,multipleTesting:"Holm across all 24 primary tests (12 endpoints per block: five positional Log-loss, five positional Brier, joint Log-loss, joint Brier). Only one v1 candidate is registered, but the complete historical universe of previously explored models is not recoverable; global model-search correction is therefore incomplete and blocks acceptance.",
