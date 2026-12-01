@@ -265,7 +265,7 @@ function selfTest(){
       let mass=0;for(const x of fit.p){assert(Number.isFinite(x)&&x>=0,"invalid fitted probability");mass+=x;}
       assert(Math.abs(mass-1)<1e-10,"fitted joint does not normalize for order "+order);
       assert(fit.converged&&fit.iterations<=MODEL_MAX_SWEEPS,"IPF convergence contract failed for order "+order);
-      assert(order===5?fit.iterations===0:fit.iterations>=1,"invalid IPF iteration diagnostic");
+      assert(order===5?fit.iterations===0:fit.iterations===MODEL_MAX_SWEEPS,"locked IPF sweep count mismatch for order "+order);
       const targets=buildTargets(rows,rows.length,order);
       const constraints=FAMILIES[order].map((spec,i)=>({positions:spec.positions,target:targets[i]}));
       const independent=order===5?Array.from(targets[0]):referenceFitIPF(constraints,{iterations:fit.iterations});
@@ -296,7 +296,7 @@ const report={
  provenance:{hashAlgorithm:"SHA-256",dataFile:file,dataSha256:sha256(dataBytes),evaluatorSha256:sha256(fs.readFileSync(new URL(import.meta.url))),independentReferenceSha256:sha256(fs.readFileSync(new URL("./independent-reference.mjs",import.meta.url))),nodeVersion:process.version,forecastPeriods:{block1:[rows[first].period,rows[mid-1].period],block2:[rows[mid].period,rows[last-1].period]},freezeRule:"deterministic source/data hashes identify the exact retrospective evaluation inputs; this is not a substitute for a prospectively timestamped forecast ledger"},
  data:{rows:rows.length,firstPeriod:rows[0].period,lastPeriod:rows.at(-1).period},
  models:{
-  order2:{constraints:10,iterations:`up to ${MODEL_MAX_SWEEPS}; stop at max marginal error <= ${CONVERGENCE_TOL}`,priorPerCell:PRIOR_PER_CELL,alpha:PRIOR_PER_CELL*100},
+  order2:{constraints:10,iterations:`exactly ${MODEL_MAX_SWEEPS}; convergence checked after final sweep (tolerance ${CONVERGENCE_TOL})`,priorPerCell:PRIOR_PER_CELL,alpha:PRIOR_PER_CELL*100},
   order3:{constraints:10,iterations:`up to ${MODEL_MAX_SWEEPS}; stop at max marginal error <= ${CONVERGENCE_TOL}`,priorPerCell:PRIOR_PER_CELL,alpha:PRIOR_PER_CELL*1000},
   order4:{constraints:5,iterations:`up to ${MODEL_MAX_SWEEPS}; stop at max marginal error <= ${CONVERGENCE_TOL}`,priorPerCell:PRIOR_PER_CELL,alpha:PRIOR_PER_CELL*10000},
   order5:{constraints:1,iterations:0,priorPerCell:PRIOR_PER_CELL,alpha:PRIOR_PER_CELL*100000,note:"direct smoothed five-way joint target; equivalent to one full-order constraint"}
